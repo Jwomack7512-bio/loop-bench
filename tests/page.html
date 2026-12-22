@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>test</title>
+<style>body{margin:0;background:#222;color:#ddd;font:13px monospace}#stage{position:relative;width:640px;height:360px;background:#000}</style></head>
+<body><div id="stage"></div><pre id="log"></pre>
+<script type="module">
+const out = window.__out = { pass: 0, fail: 0, lines: [] };
+const say = (s) => { out.lines.push(s); document.getElementById("log").textContent += s + "\n"; };
+const check = (ok, what) => { ok ? out.pass++ : out.fail++; say((ok ? "ok    " : "FAIL  ") + what); return ok; };
+try {
+  const m = await import("./t_" + new URLSearchParams(location.search).get("t") + ".js");
+  await m.default({ check, note: (s) => say("      " + s), stage: document.getElementById("stage") });
+} catch (e) { out.fail++; say("FAIL  " + (e.stack || e)); }
+window.__done = true;
+</script></body></html>

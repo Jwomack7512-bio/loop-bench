@@ -1,0 +1,17 @@
+# yt-dlp and ffmpeg are downloaded by the app when first needed; don't commit them
+tools/
+# downloads in progress and local settings
+cache/
+config.json
+loop-bench.log
+# Python
+__pycache__/
+*.pyc
+# editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+dist/
+installer/.cache/
