@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="loop-bench-helper" content="">
+<meta name="theme-color" content="#181c20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Loop Bench">
+<title>Loop Bench</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-logo" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="var(--accent)" stroke="none"/><g stroke="var(--accent-ink)" stroke-width="1.9"><path d="M17.9 9.2A6.6 6.6 0 1 0 18.6 12"/><path d="M18.9 5.6v4h-4"/></g><path d="M10.4 9.3v5.4L14.8 12z" fill="var(--accent-ink)" stroke="none"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5.5v13L6.5 12z" fill="currentColor"/><path d="M19 5.5v13"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 5.5v13l8.5-6.500z" fill="currentColor"/><path d="M5 5.5v13"/></symbol>
+    <symbol id="i-in" viewBox="0 0 24 24"><path d="M10 4H6v16h4"/><path d="M14 12h6M17 9l3 3-3 3"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h4v16h-4"/><path d="M4 12h6M7 9l3 3-3 3"/></symbol>
+    <symbol id="i-leave" viewBox="0 0 24 24"><path d="M10 5H5v14h5"/><path d="M10 12h10M16 8l4 4-4 4"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M4 12a5 5 0 0 1 5-5h10M16 4l3 3-3 3"/><path d="M20 12a5 5 0 0 1-5 5H5M8 14l-3 3 3 3"/></symbol>
+    <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 4v16" stroke-dasharray="2.500 2.500"/><path d="M9 7v10H3zM15 7v10h6z"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path d="m16 9.500 5 5M21 9.500l-5 5"/></symbol>
+    <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></symbol>
+    <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.500 5v14M16.500 5v14M3 12h18"/></symbol>
+  </defs>
+</svg>
+
+<div class="app empty" id="app">
+  <header class="toolbar">
+    <div class="brand"><svg class="logo"><use href="#i-logo"/></svg><span>Loop Bench</span></div>
+    <button class="tbtn" id="btnOpen" title="Open a video (Ctrl+O)"><svg><use href="#i-open"/></svg><span>Open video</span></button>
+    <button class="tbtn" id="btnRecent" title="Videos you worked with before (Ctrl+H)"><svg><use href="#i-clock"/></svg><span>My videos</span></button>
+    <form class="urlbox" id="urlForm" autocomplete="off" hidden>
+      <svg><use href="#i-link"/></svg>
+      <input id="urlInput" type="text" placeholder="Paste a YouTube link and press Enter" spellcheck="false" aria-label="YouTube link">
+      <button type="submit" class="tbtn primary">Get video</button>
+    </form>
+    <div class="spacer"></div>
+    <button class="ibtn" id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg><use href="#i-undo"/></svg></button>
+    <button class="ibtn" id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg><use href="#i-redo"/></svg></button>
+    <div class="menuwrap">
+      <button class="ibtn" id="btnMenu" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+      <div class="menu" id="menu" role="menu" hidden>
+        <button role="menuitem" data-cmd="redo" id="menuRedo">Redo</button>
+        <button role="menuitem" data-cmd="save" data-needs="video">Save as video…<kbd>S</kbd></button>
+        <hr>
+        <button role="menuitem" data-cmd="open-folder" data-needs="helper">Open the videos folder</button>
+        <button role="menuitem" data-cmd="choose-folder" data-needs="helper">Change the videos folder…</button>
+        <button role="menuitem" data-cmd="update-ytdlp" data-needs="helper">Update YouTube downloader</button>
+        <hr data-needs="helper">
+        <button role="menuitem" data-cmd="theme">Theme: <span id="themeName">Dark</span></button>
+        <button role="menuitem" data-cmd="keys">Keyboard shortcuts<kbd>?</kbd></button>
+        <button role="menuitem" data-cmd="about">About Loop Bench</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="work">
+    <section class="viewer">
+      <div class="stage" id="stage">
+        <div class="pic" id="pic"></div>
+        <div class="badge" id="badge" hidden></div>
+        <div class="zoombox" id="zoombox">
+          <button class="ibtn" id="btnZoomOut" title="Zoom out (−)" aria-label="Zoom out"><svg><use href="#i-zout"/></svg></button>
+          <button class="tbtn sm" id="btnZoomFit" title="Show the whole picture (0)">Fit</button>
+          <button class="ibtn" id="btnZoomIn" title="Zoom into the picture (+). You can also scroll over it, or pinch" aria-label="Zoom in"><svg><use href="#i-zin"/></svg></button>
+        </div>
+        <div class="welcome" id="welcome">
+          <svg class="big"><use href="#i-logo"/></svg>
+          <h1>Open a video to practice with</h1>
+          <p id="welcomeText">Drop a video anywhere in this window. Then pick the part you're learning, and it loops until you stop it.</p>
+          <div class="row"><button class="tbtn primary big" id="wOpen"><svg><use href="#i-open"/></svg>Open video</button></div>
+          <div class="recent" id="recent" hidden><h2>My videos</h2><ul class="hlist" id="recentList"></ul></div>
+        </div>
+        <div class="busy" id="busy" hidden>
+          <div class="busybox">
+            <div class="spinner"></div>
+            <div class="busytext"><b id="busyTitle">Working…</b><span id="busyDetail"></span></div>
+            <button class="tbtn sm" id="busyCancel" hidden>Cancel</button>
+            <div class="bar"><i id="busyBar"></i></div>
+          </div>
+        </div>
+        <div class="drophint" id="dropHint" hidden><span>Drop to open</span></div>
+      </div>
+
+      <canvas class="timeline" id="tl" aria-label="Timeline. Drag to move through the video; drag the orange ends to change the loop."></canvas>
+
+      <div class="transport">
+        <div class="grp steps">
+          <button class="tbtn step" id="btnBack" title="Back one frame (←). Hold to keep going"><svg><use href="#i-back"/></svg><span>Frame</span></button>
+          <button class="ibtn play" id="btnPlay" title="Play / pause (Space)" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+          <button class="tbtn step" id="btnFwd" title="Forward one frame (→). Hold to keep going"><span>Frame</span><svg><use href="#i-fwd"/></svg></button>
+        </div>
+        <div class="lcd" title="Where you are"><span id="lcdTime">0:00.00</span><small id="lcdFrame"></small></div>
+        <div class="grp marks">
+          <button class="tbtn mark" id="btnIn" title="Start the loop at this frame ( [ )"><svg><use href="#i-in"/></svg><span>Start here</span></button>
+          <button class="tbtn mark" id="btnOut" title="End the loop at this frame ( ] )"><svg><use href="#i-out"/></svg><span>End here</span></button>
+          <button class="tbtn" id="btnLeave" title="Stop looping and carry on with the whole video (L)" hidden><svg><use href="#i-leave"/></svg><span>Leave loop</span></button>
+        </div>
+        <div class="brk"></div>
+        <div class="grp speeds">
+          <span class="lbl">Speed</span>
+          <div class="seg" id="speeds" role="radiogroup" aria-label="Speed">
+            <button role="radio" data-rate="1" title="Normal speed (1)">100%</button><button role="radio" data-rate="0.75" title="(2)">75%</button><button role="radio" data-rate="0.5" title="Half speed (3)">50%</button><button role="radio" data-rate="0.25" title="(4)">25%</button><button role="radio" data-rate="0.1" title="(5)">10%</button><button role="radio" data-hold="1" title="Show one frame at a time, holding each one (F)">Frame by frame</button>
+          </div>
+          <label class="hold" id="holdWrap" hidden>hold each <select id="optHold"><option value="250">¼ second</option><option value="500">½ second</option><option value="1000">1 second</option><option value="2000">2 seconds</option></select></label>
+        </div>
+        <div class="spacer"></div>
+        <div class="grp looks">
+          <button class="tbtn tog" id="btnMirror" aria-pressed="false" title="Mirror: swap left and right (M)"><svg><use href="#i-mirror"/></svg><span>Mirror</span></button>
+          <button class="ibtn tog" id="btnSound" aria-pressed="false" title="Sound on / off" aria-label="Sound"><svg><use href="#i-sound"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="phead"><h2>Loops</h2></div>
+      <ul class="loops" id="loops"></ul>
+      <p class="hint" id="loopHint"></p>
+      <div class="pfoot"><button class="tbtn primary wide" id="btnSave" disabled><svg><use href="#i-save"/></svg><span>Save as video…</span></button></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span class="msg" id="statusMsg" role="status">Ready</span>
+    <button class="linkbtn" id="statusAct" hidden></button>
+    <div class="spacer"></div>
+    <span class="helper" id="statusHelper"></span>
+  </footer>
+</div>
+
+<input type="file" id="filePick" accept="video/*,.mkv,.mov,.m4v,.mp4,.webm,.avi,.wmv" hidden>
+
+<dialog id="dlgSave" class="dlg"><form method="dialog">
+  <h3>Save as video</h3>
+  <p class="hint" id="saveWhat"></p>
+  <div class="field"><label for="saveName">Name</label><input id="saveName" type="text" spellcheck="false" maxlength="110"></div>
+  <div class="field two">
+    <div><label for="saveSpeed">Speed</label><select id="saveSpeed"></select></div>
+    <div><label for="saveTimes">Repeats</label><select id="saveTimes"><option value="1">Once</option><option value="3">3 times</option><option value="5">5 times</option><option value="10" selected>10 times</option><option value="20">20 times</option><option value="50">50 times</option></select></div>
+  </div>
+  <p class="note" id="saveNote"></p>
+  <div class="bar" id="saveBar" hidden><i></i></div>
+  <div class="dlgbtns"><button class="tbtn" type="button" id="saveCancel">Cancel</button><button class="tbtn primary" type="button" id="saveGo">Save</button></div>
+</form></dialog>
+
+<dialog id="dlgRecent" class="dlg wide"><form method="dialog">
+  <h3>My videos</h3>
+  <p class="hint">Videos you've opened, with their loops. This list is kept on this device only. Removing one from the list never deletes the video file.</p>
+  <ul class="hlist tall" id="recentAll"></ul>
+  <p class="tableempty" id="recentEmpty" hidden>Nothing here yet.</p>
+  <div class="dlgbtns"><button class="tbtn primary" value="close">Close</button></div>
+</form></dialog>
+
+<dialog id="dlgAsk" class="dlg"><form method="dialog">
+  <h3 id="askTitle"></h3><p id="askBody"></p><p class="hint" id="askHint"></p>
+  <div class="dlgbtns"><button class="tbtn" value="no" id="askNo">Not now</button><button class="tbtn primary" value="yes" id="askYes">OK</button></div>
+</form></dialog>
+
+<dialog id="dlgKeys" class="dlg wide"><form method="dialog">
+  <h3>Keyboard shortcuts</h3>
+  <div class="keys">
+    <div><kbd>Space</kbd><span>Play / pause</span></div>
+    <div><kbd>←</kbd> <kbd>→</kbd><span>One frame back / forward (hold to keep going)</span></div>
+    <div><kbd>Shift+←</kbd> <kbd>Shift+→</kbd><span>One second back / forward</span></div>
+    <div><kbd>Home</kbd> <kbd>End</kbd><span>First / last frame</span></div>
+    <div><kbd>[</kbd> <kbd>]</kbd><span>Start / end the loop here</span></div>
+    <div><kbd>L</kbd><span>Leave the loop, or go back to it</span></div>
+    <div><kbd>↑</kbd> <kbd>↓</kbd><span>Previous / next loop</span></div>
+    <div><kbd>1</kbd> … <kbd>5</kbd><span>Speed 100, 75, 50, 25, 10%</span></div>
+    <div><kbd>F</kbd><span>Frame by frame</span></div>
+    <div><kbd>M</kbd><span>Mirror</span></div>
+    <div><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd><span>Zoom in / out / fit</span></div>
+    <div><kbd>S</kbd><span>Save as video</span></div>
+    <div><kbd>Delete</kbd><span>Remove this loop</span></div>
+    <div><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd><span>Undo / redo</span></div>
+    <div><kbd>Shift+Drag</kbd><span>Mark a loop on the timeline</span></div>
+    <div><kbd>Ctrl+O</kbd> <kbd>Ctrl+H</kbd><span>Open a video / my videos</span></div>
+  </div>
+  <div class="dlgbtns"><button class="tbtn primary" value="ok">Close</button></div>
+</form></dialog>
+
+<dialog id="dlgAbout" class="dlg"><form method="dialog">
+  <h3>Loop Bench <span id="aboutVersion">1.0</span></h3>
+  <p>Learn from training videos: loop the part you're working on, slow it down, or go through it one frame at a time.</p>
+  <p class="hint">Your videos stay on this device; nothing is uploaded. Reading and writing video files uses Mediabunny (MPL-2.0). YouTube downloads use yt-dlp, and conversions use ffmpeg.</p>
+  <div class="dlgbtns"><button class="tbtn primary" value="ok">Close</button></div>
+</form></dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
