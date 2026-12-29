@@ -32,14 +32,33 @@ try {
   Check ($page -match 'name="loop-bench-helper" content="([^"]{16,})"') 'it starts and serves the app'
   $s = Invoke-RestMethod "http://127.0.0.1:$port/api/status" -Headers @{ 'X-LB-Token' = $Matches[1] }
   Check ($setup.Name -like "LoopBench-$($s.version)-*") "the version is $($s.version) everywhere"
-  if (Test-Path "$env:ProgramFiles\VideoLAN\VLC\libvlc.dll") {
-    Check ($s.vlc -eq $true) 'the bundled Python can load the VLC bridge'
+  Check ($s.vlc -eq $true) 'installed app detects VLC'
+  foreach ($rel in 'libvlc.dll', 'libvlccore.dll', 'plugins\demux\libavi_plugin.dll', 'plugins\demux\libmkv_plugin.dll', 'NOTICE.txt', 'COPYING.LIB.txt') {
+    Check (Test-Path -LiteralPath "$inst\libvlc\$rel") "includes libvlc\$rel"
   }
+  # Check the real engine using only the installed DLLs, independently of system VLC.
+  $probe = @'
+import os, sys
+from pathlib import Path
+root = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(root))
+for key in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'):
+    os.environ.pop(key, None)
+import vlc_player
+assert Path(vlc_player.find_vlc()) == root / 'libvlc'
+engine = vlc_player.engine()
+assert Path(engine.lib._name).resolve() == root / 'libvlc' / 'libvlc.dll'
+assert engine.lib.libvlc_get_version().startswith(b'3.0.24 ')
+'@
+  $probe | & "$inst\python\python.exe" -B - $inst
+  Check ($LASTEXITCODE -eq 0) 'loads private LibVLC without system VLC'
+  'old plugin' | Set-Content -LiteralPath "$inst\libvlc\plugins\obsolete.txt"
   Check ($s.output_dir -eq $videos) "videos would go to $($s.output_dir)"
 
   New-Item -ItemType Directory -Force "$inst\tools" | Out-Null; 'x' | Set-Content -LiteralPath "$inst\tools\keep.txt"; '{}' | Set-Content -LiteralPath "$inst\config.json"
   $r = Run "$un\install.ps1" $opts
   Check ($r.code -eq 0 -and $proc.WaitForExit(3000)) 'installing over a running copy closes it first'
+  Check (-not (Test-Path -LiteralPath "$inst\libvlc\plugins\obsolete.txt")) 'reinstall removes stale VLC plugins'
   Check ((Test-Path -LiteralPath "$inst\tools\keep.txt") -and (Test-Path -LiteralPath "$inst\config.json")) 'reinstalling keeps the downloaded tools and settings'
 
   $r = Run "$inst\uninstall.ps1" @('-Quiet')

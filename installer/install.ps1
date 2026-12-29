@@ -21,7 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $AppName = 'Loop Bench'
-$Version = '1.1'
+$Version = '1.2'
 $RegKey  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LoopBench'
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -51,6 +51,16 @@ try {
   }
   $extras = if (Test-Path (Join-Path $source 'uninstall.ps1')) { $source } else { $here }
 
+  # Check the packaged runtime before making any changes to an existing installation.
+  $vlcSource = Join-Path $source 'libvlc'
+  if (Test-Path -LiteralPath (Join-Path $source 'python\pythonw.exe')) {
+    foreach ($rel in 'libvlc.dll', 'libvlccore.dll', 'plugins\codec\libavcodec_plugin.dll', 'plugins\demux\libmkv_plugin.dll', 'NOTICE.txt', 'COPYING.LIB.txt') {
+      if (-not (Test-Path -LiteralPath (Join-Path $vlcSource $rel) -PathType Leaf)) {
+        throw "The LibVLC runtime is incomplete. Download the full Loop Bench installer again."
+      }
+    }
+  }
+
   # ---------------------------------------------- close a running Loop Bench
   if (Test-Path $InstallDir) {
     Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
@@ -68,6 +78,11 @@ try {
   if (Test-Path (Join-Path $source 'python\pythonw.exe')) {
     if (Test-Path $pyDir) { Remove-Item $pyDir -Recurse -Force }
     Copy-Item (Join-Path $source 'python') $pyDir -Recurse
+  }
+  if (Test-Path -LiteralPath (Join-Path $vlcSource 'libvlc.dll')) {
+    $vlcDir = Join-Path $InstallDir 'libvlc'
+    if (Test-Path -LiteralPath $vlcDir) { Remove-Item -LiteralPath $vlcDir -Recurse -Force }
+    Copy-Item -LiteralPath $vlcSource -Destination $vlcDir -Recurse
   }
   foreach ($f in 'loop_bench.py', 'vlc_player.py', 'vlc_bridge.py', 'Loop Bench.pyw', 'README.md') {
     Copy-Item (Join-Path $source $f) $InstallDir -Force
@@ -153,7 +168,10 @@ try {
   if ($temp) { Remove-Item $temp -Recurse -Force -ErrorAction SilentlyContinue }
 
   # ------------------------------------------------------------------- done
-  $how = "Drop in a video, or paste a YouTube link (the first link asks once to download what it needs). Then mark the part you're learning, and it loops."
+  $how = "Choose Open video to play a local file. Mark the beginning and end of the part you want to repeat."
+  if (Test-Path -LiteralPath (Join-Path $InstallDir 'libvlc\libvlc.dll')) {
+    $how += " The included VLC engine plays MKV and AVI files directly."
+  }
   $answer = Show-Box "$AppName is installed.`n`n$how`n`nYou'll find it in the Start menu$(if (-not $NoDesktopShortcut -and -not $ShortcutDir) { ' and on your desktop' }). Open it now?" 'YesNo'
   if ($answer -eq 'Yes') { Start-Process -FilePath $links[0] }
   exit 0

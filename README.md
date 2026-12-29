@@ -1,12 +1,12 @@
-# Loop Bench 1.1
+# Loop Bench 1.2
 
 A practice player for training videos. Mark the few seconds (or few frames) you're learning and they loop until you stop them. Slow the video down, or go through it one frame at a time and stay on a frame as long as you like.
 
 ### ⬇ [Download Loop Bench for Windows](https://github.com/Jwomack7512-bio/loop-bench/releases/latest)
 
-[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.1/LoopBench-1.1-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
+[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.2/LoopBench-1.2-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
 
-For direct MKV and AVI playback, install [64-bit VLC 3](https://www.videolan.org/vlc/download-windows.html) in its default folder and restart Loop Bench. VLC is optional and distributed separately. Choose **Open video** to play the original in place.
+Both Windows downloads include the VLC playback engine. Choose **Open video** to play MKV and AVI files directly. No separate VLC installation or internet connection is needed for local playback.
 
 ### 📱 [Open Loop Bench on a phone](https://jwomack7512-bio.github.io/loop-bench/)
 
@@ -47,7 +47,7 @@ The video is saved as an MP4, up to 1080p, in `Videos\Loop Bench`. Change the fo
 
 ## Direct playback with VLC on Windows
 
-With 64-bit VLC 3 installed in its standard Windows folder, choose **Open video** to play MKV, AVI and other formats directly in Loop Bench. The player reads the original in place. The usual controls work for looping, speed, sound, stepping, zoom and mirror. The status line says **Opened with VLC**. Edge handles compatible MP4 and WebM videos first and tries VLC if it cannot display the picture.
+Choose **Open video** to play MKV, AVI and other formats directly in Loop Bench. The player reads the original in place. The usual controls work for looping, speed, sound, stepping, zoom and mirror. The status line says **Opened with VLC**. Edge handles compatible MP4 and WebM videos first and tries VLC if it cannot display the picture.
 
 VLC uses the reported frame rate for stepping. Variable frame rates and long gaps between keyframes can make seeks approximate or introduce a pause at the loop boundary. Playback previews fit within 1920 × 1080. Saving a loop uses FFmpeg on the selected section and preserves the original resolution. If FFmpeg is missing, Loop Bench will ask before downloading it.
 
@@ -81,7 +81,9 @@ What's different from the PC:
 
 It installs for the current user only, with no admin rights, into `%LOCALAPPDATA%\Programs\Loop Bench`. It adds Start menu and desktop shortcuts, and an entry under *Settings → Apps*, where you uninstall it. Uninstalling leaves your videos and saved clips alone. Reinstalling keeps the downloaded tools and your folder setting.
 
-The installer carries its own copy of Python (the official embeddable Python from python.org), so nothing else needs to be installed.
+Setup includes Python and a private copy of [VideoLAN LibVLC 3.0.24 for Windows x64](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24). It leaves any existing VLC installation and your default media player unchanged. The browser and mobile versions continue to use browser playback.
+
+LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.2/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
 
 ## Keyboard
 
@@ -101,9 +103,9 @@ python installer/build.py      # makes dist/LoopBench-<version>-Setup.exe and -W
 powershell -ExecutionPolicy Bypass -File tests/install_test.ps1   # installs, runs and uninstalls it in a temporary folder
 ```
 
-The build downloads the embeddable Python once into `installer/.cache` and checks its signature.
+The build caches the Python runtime, VideoLAN NuGet package and matching VLC source archive in `installer/.cache`. It verifies the Python signature and both VideoLAN checksums. Running from source uses a local `libvlc` folder or an existing VLC 3 installation.
 
-To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js` and `app/app.js`. Then build, commit, attach both files to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
+To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js` and `app/app.js`. Then build, commit, attach the EXE, Windows ZIP and matching VLC source archive from `dist/` to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
 
 | Path | What |
 | --- | --- |

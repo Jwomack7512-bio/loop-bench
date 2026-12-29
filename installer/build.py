@@ -8,14 +8,17 @@ Makes
   dist/LoopBench-<version>-Windows.zip  the same thing as a zip with "Install Loop Bench.cmd"
 
 The .exe is a self-extracting package made with IExpress, which ships with Windows.
-Both carry the official embeddable Python (downloaded once from python.org into
-installer/.cache), so the installed app needs nothing else on the PC.
-Use --no-python for a small package that relies on the PC's own Python.
+Both bundle Python and the 64-bit LibVLC playback engine. Publish the matching
+VLC source archive from dist/ with both downloads.
+Use --no-python for a package that relies on the PC's own Python.
 
 Neither file is code-signed, so Windows SmartScreen may ask "Run anyway" the first time.
 """
 
+import base64
+import hashlib
 import math
+import tarfile
 import os
 import shutil
 import struct
@@ -26,7 +29,7 @@ import urllib.request
 import zipfile
 import zlib
 
-VERSION = "1.1"
+VERSION = "1.2"
 # The official "embeddable" Python from python.org is bundled so Loop Bench's helper
 # (playing, YouTube, saving into folders) runs on PCs without Python.
 PYTHON_VERSION = "3.14.11"
@@ -151,9 +154,84 @@ def bundled_python():
     return folder
 
 
+# -------------------------------------------------------------------- LibVLC
+VLC_VERSION = "3.0.24"
+VLC_PACKAGE = f"videolan.libvlc.windows.{VLC_VERSION}.nupkg"
+VLC_URL = f"https://api.nuget.org/v3-flatcontainer/videolan.libvlc.windows/{VLC_VERSION}/{VLC_PACKAGE}"
+VLC_SOURCE = f"vlc-{VLC_VERSION}.tar.xz"
+VLC_SOURCE_URL = f"https://download.videolan.org/pub/videolan/vlc/{VLC_VERSION}/{VLC_SOURCE}"
+# NuGet catalog packageHash (SHA-512) and VideoLAN's source release SHA-256.
+VLC_HASH = "Gt4Kk5nSNVVZ7z7dFnHDfwpLQMQIqWTJ6fshFnP/0A3erUdBkj7L5PLmWrVxkEVSh0WFk5CXiwEu8Me/c3Db7g=="
+VLC_SOURCE_HASH = "e7cab503d1d7d5849b89d2cf0e1ee60d0ef6d012407791b644b9cfc0cc225fdf"
+
+
+def verified_download(url, digest):
+    """Pin both inputs. Verify cached files and fresh downloads before use."""
+    cache = os.path.join(INST, ".cache")
+    os.makedirs(cache, exist_ok=True)
+    dest = os.path.join(cache, url.rsplit("/", 1)[-1])
+    path = dest if os.path.isfile(dest) else dest + ".part"
+    if path != dest:
+        print("downloading", url)
+        with urllib.request.urlopen(url, timeout=120) as remote, open(path, "wb") as out:
+            shutil.copyfileobj(remote, out, 1 << 20)
+    h = hashlib.sha512() if len(digest) == 64 else hashlib.sha256()
+    with open(path, "rb") as src:
+        for block in iter(lambda: src.read(1 << 20), b""):
+            h.update(block)
+    if h.digest() != digest:
+        raise SystemExit(f"Checksum mismatch for {path}. Check the upstream package before rebuilding.")
+    if path != dest:
+        os.replace(path, dest)
+    return dest
+
+
+def bundle_vlc(dest):
+    package = verified_download(VLC_URL, base64.b64decode(VLC_HASH))
+    source = verified_download(VLC_SOURCE_URL, bytes.fromhex(VLC_SOURCE_HASH))
+    # Copy only the x64 shared libraries and runtime resources. No other
+    # architectures, SDK, desktop player, file associations or system install.
+    prefix = "build/x64/"
+    with zipfile.ZipFile(package) as archive:
+        for name in archive.namelist():
+            if not name.startswith(prefix) or name.endswith("/"):
+                continue
+            rel = name[len(prefix):]
+            if rel not in ("libvlc.dll", "libvlccore.dll") and not rel.startswith(("plugins/", "hrtfs/", "lua/")):
+                continue
+            dest.writestr("libvlc/" + rel, archive.read(name))
+        dest.writestr("libvlc/VideoLAN.LibVLC.Windows.nuspec", archive.read("VideoLAN.LibVLC.Windows.nuspec"))
+    required = ["libvlc.dll", "libvlccore.dll", "plugins/codec/libavcodec_plugin.dll",
+                "plugins/demux/libmkv_plugin.dll", "plugins/demux/libavi_plugin.dll"]
+    for name in required:
+        dest.getinfo("libvlc/" + name)
+    with tarfile.open(source, "r:xz") as archive:
+        for name in ("COPYING.LIB", "COPYING", "AUTHORS"):
+            dest.writestr("libvlc/" + name + ".txt", archive.extractfile(f"vlc-{VLC_VERSION}/{name}").read())
+    notice = f"""Loop Bench uses VideoLAN LibVLC {VLC_VERSION} for Windows x64.
+Copyright VideoLAN and the VLC authors. See AUTHORS.txt for credits.
+VideoLAN.LibVLC.Windows is distributed under LGPL-2.1-or-later.
+See COPYING.LIB.txt and COPYING.txt for the license texts.
+The runtime files are unmodified and loaded dynamically. With Loop Bench closed,
+you can replace this folder with an interface-compatible LibVLC 3 x64 runtime.
+
+Upstream package
+{VLC_URL}
+Source code and build files
+https://github.com/Jwomack7512-bio/loop-bench/releases/download/v{VERSION}/{VLC_SOURCE}
+{VLC_SOURCE_URL}
+VideoLAN packaging project
+https://code.videolan.org/videolan/libvlc-nuget
+"""
+    dest.writestr("libvlc/NOTICE.txt", notice.encode("utf-8"))
+    shutil.copyfile(source, os.path.join(DIST, VLC_SOURCE))
+    print("bundled LibVLC", VLC_VERSION, "x64 and prepared", VLC_SOURCE)
+
+
 # ---------------------------------------------------------------- packages
 def build_zip(path, python_dir=None):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        bundle_vlc(z)
         if python_dir:
             for base, _, files in os.walk(python_dir):
                 for f in files:

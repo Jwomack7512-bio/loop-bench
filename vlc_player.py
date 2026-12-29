@@ -17,6 +17,11 @@ _engine = None
 def find_vlc():
     if os.name != 'nt':
         return None
+    # Resolve alongside the helper, regardless of the shortcut's working directory.
+    local = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'libvlc')
+    if all(os.path.isfile(os.path.join(local, f)) for f in ('libvlc.dll', 'libvlccore.dll')) and os.path.isdir(os.path.join(local, 'plugins')):
+        return local
+    # Developers running a source checkout can still use the system installation.
     for base in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'):
         folder = os.path.join(os.environ.get(base, ''), 'VideoLAN', 'VLC')
         if os.path.isabs(folder) and os.path.isfile(os.path.join(folder, 'libvlc.dll')):
@@ -28,6 +33,9 @@ class Engine:
         folder = find_vlc()
         if not folder:
             raise RuntimeError("VLC isn't installed")
+        # LibVLC discovers plugins beside its DLL. Ignore extra plugin directories
+        # inherited from other VLC installations in this helper process.
+        os.environ.pop("VLC_PLUGIN_PATH", None)
         self.directory = os.add_dll_directory(folder)
         lib = c.CDLL(os.path.join(folder, "libvlc.dll"))
         self.lib = lib
