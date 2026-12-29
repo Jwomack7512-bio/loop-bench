@@ -6,7 +6,7 @@ import { Timeline } from "./timeline.js";
 import * as Lib from "./library.js";
 import { abilities, join, saveClip } from "./clip.js";
 
-const VERSION = "1.1";
+const VERSION = "1.2";
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
