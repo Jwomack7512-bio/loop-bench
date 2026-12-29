@@ -8,8 +8,8 @@ Makes
   dist/LoopBench-<version>-Windows.zip  the same thing as a zip with "Install Loop Bench.cmd"
 
 The .exe is a self-extracting package made with IExpress, which ships with Windows.
-Both bundle Python and the 64-bit LibVLC playback engine. Publish the matching
-VLC source archive from dist/ with both downloads.
+Both bundle Python, LibVLC, FFmpeg, FFprobe, yt-dlp and Deno. Publish the
+matching VLC, FFmpeg and yt-dlp source archives from dist/ with both downloads.
 Use --no-python for a package that relies on the PC's own Python.
 
 Neither file is code-signed, so Windows SmartScreen may ask "Run anyway" the first time.
@@ -18,18 +18,18 @@ Neither file is code-signed, so Windows SmartScreen may ask "Run anyway" the fir
 import base64
 import hashlib
 import math
-import tarfile
 import os
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
 import zlib
 
-VERSION = "1.2"
+VERSION = "1.3"
 # The official "embeddable" Python from python.org is bundled so Loop Bench's helper
 # (playing, YouTube, saving into folders) runs on PCs without Python.
 PYTHON_VERSION = "3.14.11"
@@ -165,11 +165,11 @@ VLC_HASH = "Gt4Kk5nSNVVZ7z7dFnHDfwpLQMQIqWTJ6fshFnP/0A3erUdBkj7L5PLmWrVxkEVSh0WF
 VLC_SOURCE_HASH = "e7cab503d1d7d5849b89d2cf0e1ee60d0ef6d012407791b644b9cfc0cc225fdf"
 
 
-def verified_download(url, digest):
-    """Pin both inputs. Verify cached files and fresh downloads before use."""
+def verified_download(url, digest, cache_name=None):
+    """Pin each input. Verify cached files and fresh downloads before use."""
     cache = os.path.join(INST, ".cache")
     os.makedirs(cache, exist_ok=True)
-    dest = os.path.join(cache, url.rsplit("/", 1)[-1])
+    dest = os.path.join(cache, cache_name or url.rsplit("/", 1)[-1])
     path = dest if os.path.isfile(dest) else dest + ".part"
     if path != dest:
         print("downloading", url)
@@ -228,10 +228,86 @@ https://code.videolan.org/videolan/libvlc-nuget
     print("bundled LibVLC", VLC_VERSION, "x64 and prepared", VLC_SOURCE)
 
 
+# ------------------------------------------------------ standalone media tools
+# These are the upstream release artifacts, never executables from a developer's PATH.
+# Pin versions and checksums together. Update the release notices when changing tools.
+FF_VERSION = "9.1"
+YT_VERSION = "2026.12.12"
+DENO_VERSION = "2.9.10"
+
+
+def bundle_media_tools(dest):
+    def get(url, checksum, cache_name=None):
+        return verified_download(url, bytes.fromhex(checksum), cache_name)
+
+    ff_name = f"ffmpeg-{FF_VERSION}-essentials_build"
+    ff_url = f"https://github.com/GyanD/codexffmpeg/releases/download/{FF_VERSION}/{ff_name}.zip"
+    ff_zip = get(ff_url, "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd")
+    ff_src = f"ffmpeg-{FF_VERSION}.tar.xz"
+    ff_source = get(f"https://ffmpeg.org/releases/{ff_src}",
+                    "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433")
+    yt_url = f"https://github.com/yt-dlp/yt-dlp/releases/download/{YT_VERSION}"
+    yt_exe = get(yt_url + "/yt-dlp.exe", "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6",
+                 f"yt-dlp-{YT_VERSION}.exe")
+    yt_src = f"yt-dlp-{YT_VERSION}.tar.gz"
+    yt_source = get(yt_url + "/yt-dlp.tar.gz",
+                    "8376e3b29d340851a8e17fe1d061dc78c9e9ff137f0e3bc21581105039acec25", yt_src)
+    deno_url = f"https://github.com/denoland/deno/releases/download/v{DENO_VERSION}/deno-x86_64-pc-windows-msvc.zip"
+    deno_zip = get(deno_url, "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
+                   f"deno-{DENO_VERSION}-win64.zip")
+    deno_license = get(f"https://raw.githubusercontent.com/denoland/deno/v{DENO_VERSION}/LICENSE.md",
+                       "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588",
+                       f"deno-{DENO_VERSION}-LICENSE.md")
+
+    def copy_member(archive, name, target):
+        with archive.open(name) as src, dest.open("tools/" + target, "w") as out:
+            shutil.copyfileobj(src, out, 1 << 20)
+
+    with zipfile.ZipFile(ff_zip) as z:
+        for exe in ("ffmpeg.exe", "ffprobe.exe"):
+            copy_member(z, ff_name + "/bin/" + exe, exe)
+        copy_member(z, ff_name + "/LICENSE", "licenses/GPL-3.0.txt")
+        copy_member(z, ff_name + "/README.txt", "licenses/FFmpeg-build.txt")
+    with zipfile.ZipFile(deno_zip) as z:
+        copy_member(z, "deno.exe", "deno.exe")
+    dest.write(deno_license, "tools/licenses/deno-LICENSE.md")
+    dest.write(yt_exe, "tools/yt-dlp.exe")
+    with tarfile.open(yt_source, "r:gz") as z:
+        for name in ("LICENSE", "AUTHORS"):
+            dest.writestr(f"tools/licenses/yt-dlp-{name}.txt", z.extractfile("yt-dlp/" + name).read())
+    for src, name in ((ff_source, ff_src), (yt_source, yt_src)):
+        shutil.copyfile(src, os.path.join(DIST, name))
+    release = f"https://github.com/Jwomack7512-bio/loop-bench/releases/download/v{VERSION}"
+    notice = f"""Loop Bench {VERSION} includes the following unmodified command-line programs.
+All are launched as separate processes. See the licenses directory for credits and terms.
+
+FFmpeg and FFprobe {FF_VERSION}, Copyright the FFmpeg developers. GPL version 3.
+Windows essentials build by Gyan Doshi. See licenses/FFmpeg-build.txt for the
+upstream commit and configuration, and licenses/GPL-3.0.txt for the license.
+{ff_url}
+{release}/{ff_src}
+
+yt-dlp {YT_VERSION}, including yt-dlp-ejs. The Windows standalone executable
+is GPL version 3 or later. See licenses/GPL-3.0.txt. The underlying yt-dlp
+project uses the Unlicense. See licenses/yt-dlp-LICENSE.txt and yt-dlp-AUTHORS.txt.
+{yt_url}
+{release}/{yt_src}
+https://github.com/yt-dlp/yt-dlp#licensing
+
+Deno {DENO_VERSION}, Copyright the Deno authors. MIT license.
+See licenses/deno-LICENSE.md. Source and third-party notices are available at
+https://github.com/denoland/deno/tree/v{DENO_VERSION}
+{deno_url}
+"""
+    dest.writestr("tools/NOTICE.txt", notice.encode("utf-8"))
+    print("bundled FFmpeg and FFprobe", FF_VERSION, "yt-dlp", YT_VERSION, "Deno", DENO_VERSION)
+
+
 # ---------------------------------------------------------------- packages
 def build_zip(path, python_dir=None):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         bundle_vlc(z)
+        bundle_media_tools(z)
         if python_dir:
             for base, _, files in os.walk(python_dir):
                 for f in files:

@@ -1,6 +1,6 @@
 /* Loop Bench on a phone: keeps the app itself on the device so it opens without internet.
    Raise CACHE with every release. New versions are fetched in the background and used next time. */
-const CACHE = "loop-bench-1.2";
+const CACHE = "loop-bench-1.3";
 const FILES = ["./", "index.html", "style.css", "app.js", "player.js", "vlc.js", "frames.js", "timeline.js", "library.js", "clip.js",
   "vendor/mediabunny.min.mjs", "icon.svg", "icon-180.png", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));

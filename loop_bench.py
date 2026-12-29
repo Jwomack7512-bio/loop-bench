@@ -36,7 +36,7 @@ try:
 except ImportError:
     vlc = None
 
-VERSION = "1.2"
+VERSION = "1.3"
 DEFAULT_PORT = 47835
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "app")
@@ -171,8 +171,7 @@ def find_ytdlp():
 
 
 def js_runtime():
-    """yt-dlp needs a JavaScript runtime to read YouTube pages: the Deno copy that
-    Loop Bench downloads into tools/, else Deno or Node.js already on this PC."""
+    """Prefer bundled Deno. Source checkouts can use system Deno or Node.js."""
     local = os.path.join(TOOLS_DIR, "deno.exe")
     if os.path.isfile(local):
         return "deno", ["--js-runtimes", "deno:" + local]
@@ -266,7 +265,7 @@ def jobs_busy():
 
 def run_lines(job, args):
     """Run a command, feeding each output line to the caller. Returns the exit code."""
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1", DENO_NO_UPDATE_CHECK="1")
     job.proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, env=env, creationflags=NO_WINDOW)
     for raw in job.proc.stdout:
@@ -285,7 +284,10 @@ def fetch_media(job, url):
         raise RuntimeError("yt-dlp is not installed yet")
     os.makedirs(CACHE_DIR, exist_ok=True)
     _, js_args = js_runtime()
+    ffmpeg = find_ffmpeg()
+    ff_args = ["--ffmpeg-location", os.path.dirname(ffmpeg)] if ffmpeg else []
     args = exe + [
+        "--ignore-config",
         "--newline", "--no-playlist", "--no-mtime", "--encoding", "utf-8",
         # H.264 up to 1080p steps and plays best; picture and sound come as two files, which the app joins
         "-f", "(bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080]/b),(ba[ext=m4a]/ba/b)",
@@ -293,7 +295,7 @@ def fetch_media(job, url):
         "--progress-template",
         "download:LBPROG %(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
         "-o", os.path.join(CACHE_DIR, job.id + ".f%(format_id)s.%(ext)s"),
-    ] + js_args + ["--", url]
+    ] + js_args + ff_args + ["--", url]
     log("yt-dlp " + " ".join(args[1:]))
     job.phase = "Looking up the video"
     errors, files = [], 0

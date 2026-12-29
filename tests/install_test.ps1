@@ -33,6 +33,14 @@ try {
   $s = Invoke-RestMethod "http://127.0.0.1:$port/api/status" -Headers @{ 'X-LB-Token' = $Matches[1] }
   Check ($setup.Name -like "LoopBench-$($s.version)-*") "the version is $($s.version) everywhere"
   Check ($s.vlc -eq $true) 'installed app detects VLC'
+  Check ($s.converter -eq $true -and $s.js_runtime -eq 'deno' -and $s.ytdlp.version) 'media tools are ready on first launch'
+  Check ($s.ytdlp.path -eq "$inst\tools\yt-dlp.exe" -and -not $s.needs.js -and -not $s.needs.ytdlp) 'no YouTube setup downloads'
+  foreach ($file in 'ffmpeg.exe','ffprobe.exe','yt-dlp.exe','deno.exe','NOTICE.txt','licenses\GPL-3.0.txt','licenses\deno-LICENSE.md','licenses\yt-dlp-LICENSE.txt') {
+    Check (Test-Path -LiteralPath "$inst\tools\$file" -PathType Leaf) "installed tools\$file"
+  }
+  & "$inst\python\python.exe" -B "$root\tests\bundled_tools_test.py" $inst
+  Check ($LASTEXITCODE -eq 0) 'conversion, export and local downloading work without other software on PATH'
+
   foreach ($rel in 'libvlc.dll', 'libvlccore.dll', 'plugins\demux\libavi_plugin.dll', 'plugins\demux\libmkv_plugin.dll', 'NOTICE.txt', 'COPYING.LIB.txt') {
     Check (Test-Path -LiteralPath "$inst\libvlc\$rel") "includes libvlc\$rel"
   }
@@ -61,6 +69,7 @@ assert engine.lib.libvlc_get_version().startswith(b'3.0.24 ')
   Check (-not (Test-Path -LiteralPath "$inst\libvlc\plugins\obsolete.txt")) 'reinstall removes stale VLC plugins'
   Check ((Test-Path -LiteralPath "$inst\tools\keep.txt") -and (Test-Path -LiteralPath "$inst\config.json")) 'reinstalling keeps the downloaded tools and settings'
 
+  Check ((Test-Path -LiteralPath "$inst\tools\licenses\GPL-3.0.txt") -and (Test-Path -LiteralPath "$inst\tools\deno.exe")) 'reinstall keeps media tools and notices together'
   $r = Run "$inst\uninstall.ps1" @('-Quiet')
   Check ($r.code -eq 0 -and -not (Test-Path -LiteralPath $inst) -and -not (Test-Path "$links\Loop Bench.lnk")) "uninstalls completely: $($r.text)"
   Check ((Test-Path $reg) -eq $hadReg -and (Test-Path $videos) -eq $hadVideos) 'nothing else on the PC was changed'

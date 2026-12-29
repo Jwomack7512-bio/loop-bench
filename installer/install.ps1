@@ -6,8 +6,8 @@
 
   The package from build.py carries its own copy of Python, so nothing else has to be
   installed on the PC. (Installing from a source checkout without that copy uses the
-  PC's own Python 3.8+.) The YouTube downloader, the converter and your folder setting
-  are kept when you reinstall or update.
+  PC's own Python 3.8+.) The packages also include private media tools.
+  Updates preserve settings and newer versions of the YouTube downloader.
 
   Test switches: -InstallDir, -ShortcutDir (put shortcuts there), -NoRegister, -Quiet
 #>
@@ -21,7 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $AppName = 'Loop Bench'
-$Version = '1.2'
+$Version = '1.3'
 $RegKey  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LoopBench'
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -53,7 +53,15 @@ try {
 
   # Check the packaged runtime before making any changes to an existing installation.
   $vlcSource = Join-Path $source 'libvlc'
+  $toolSource = Join-Path $source 'tools'
+  $mediaFiles = 'ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe', 'deno.exe', 'NOTICE.txt'
+  $hasBundle = Test-Path -LiteralPath (Join-Path $toolSource 'NOTICE.txt')
   if (Test-Path -LiteralPath (Join-Path $source 'python\pythonw.exe')) {
+    foreach ($rel in ($mediaFiles + @('licenses\GPL-3.0.txt', 'licenses\deno-LICENSE.md', 'licenses\yt-dlp-LICENSE.txt'))) {
+      if (-not (Test-Path -LiteralPath (Join-Path $toolSource $rel) -PathType Leaf)) {
+        throw "The media tools are incomplete. Download the full Loop Bench installer again."
+      }
+    }
     foreach ($rel in 'libvlc.dll', 'libvlccore.dll', 'plugins\codec\libavcodec_plugin.dll', 'plugins\demux\libmkv_plugin.dll', 'NOTICE.txt', 'COPYING.LIB.txt') {
       if (-not (Test-Path -LiteralPath (Join-Path $vlcSource $rel) -PathType Leaf)) {
         throw "The LibVLC runtime is incomplete. Download the full Loop Bench installer again."
@@ -83,6 +91,22 @@ try {
     $vlcDir = Join-Path $InstallDir 'libvlc'
     if (Test-Path -LiteralPath $vlcDir) { Remove-Item -LiteralPath $vlcDir -Recurse -Force }
     Copy-Item -LiteralPath $vlcSource -Destination $vlcDir -Recurse
+  }
+  if ($hasBundle) {
+    $tools = Join-Path $InstallDir 'tools'
+    New-Item -ItemType Directory -Force -Path $tools | Out-Null
+    foreach ($file in $mediaFiles) {
+      $src = Join-Path $toolSource $file
+      $dst = Join-Path $tools $file
+      if ($file -eq 'yt-dlp.exe' -and (Test-Path -LiteralPath $dst -PathType Leaf)) {
+        # Do not undo a newer update installed from the app menu.
+        $old = (Get-Item -LiteralPath $dst).VersionInfo.FileVersion -as [version]
+        $new = (Get-Item -LiteralPath $src).VersionInfo.FileVersion -as [version]
+        if ($old -and $new -and $old -gt $new) { continue }
+      }
+      Copy-Item -LiteralPath $src -Destination $dst -Force
+    }
+    Copy-Item -LiteralPath (Join-Path $toolSource 'licenses') -Destination $tools -Recurse -Force
   }
   foreach ($f in 'loop_bench.py', 'vlc_player.py', 'vlc_bridge.py', 'Loop Bench.pyw', 'README.md') {
     Copy-Item (Join-Path $source $f) $InstallDir -Force
@@ -171,6 +195,9 @@ try {
   $how = "Choose Open video to play a local file. Mark the beginning and end of the part you want to repeat."
   if (Test-Path -LiteralPath (Join-Path $InstallDir 'libvlc\libvlc.dll')) {
     $how += " The included VLC engine plays MKV and AVI files directly."
+  }
+  if ($hasBundle) {
+    $how += " Conversion, clip export and YouTube tools are included."
   }
   $answer = Show-Box "$AppName is installed.`n`n$how`n`nYou'll find it in the Start menu$(if (-not $NoDesktopShortcut -and -not $ShortcutDir) { ' and on your desktop' }). Open it now?" 'YesNo'
   if ($answer -eq 'Yes') { Start-Process -FilePath $links[0] }

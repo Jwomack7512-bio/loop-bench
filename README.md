@@ -1,12 +1,12 @@
-# Loop Bench 1.2
+# Loop Bench 1.3
 
 A practice player for training videos. Mark the few seconds (or few frames) you're learning and they loop until you stop them. Slow the video down, or go through it one frame at a time and stay on a frame as long as you like.
 
 ### ⬇ [Download Loop Bench for Windows](https://github.com/Jwomack7512-bio/loop-bench/releases/latest)
 
-[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.2/LoopBench-1.2-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
+[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/LoopBench-1.3-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
 
-Both Windows downloads include the VLC playback engine. Choose **Open video** to play MKV and AVI files directly. No separate VLC installation or internet connection is needed for local playback.
+Both Windows downloads include Python, the VLC playback engine, FFmpeg, FFprobe, yt-dlp and Deno. Open MKV and AVI files, convert videos and save clips offline. YouTube links require an internet connection.
 
 ### 📱 [Open Loop Bench on a phone](https://jwomack7512-bio.github.io/loop-bench/)
 
@@ -38,10 +38,7 @@ Also there:
 
 ## YouTube links (Windows)
 
-Paste a link in the box at the top and press Enter. The first link asks once to download what's needed:
-
-- yt-dlp, about 25 MB. It's a free, open-source downloader, from its official GitHub releases.
-- Deno, about 45 MB, only if the PC has no Node.js. yt-dlp uses it to read YouTube pages.
+Paste a link in the box at the top and press Enter. The Windows installer includes the downloader and its JavaScript runtime. Only download videos you have the right to use.
 
 The video is saved as an MP4, up to 1080p, in `Videos\Loop Bench`. Change the folder under *☰ → Change the videos folder…*. When links stop working, use *☰ → Update YouTube downloader*: YouTube changes often, and yt-dlp keeps up with it.
 
@@ -49,13 +46,13 @@ The video is saved as an MP4, up to 1080p, in `Videos\Loop Bench`. Change the fo
 
 Choose **Open video** to play MKV, AVI and other formats directly in Loop Bench. The player reads the original in place. The usual controls work for looping, speed, sound, stepping, zoom and mirror. The status line says **Opened with VLC**. Edge handles compatible MP4 and WebM videos first and tries VLC if it cannot display the picture.
 
-VLC uses the reported frame rate for stepping. Variable frame rates and long gaps between keyframes can make seeks approximate or introduce a pause at the loop boundary. Playback previews fit within 1920 × 1080. Saving a loop uses FFmpeg on the selected section and preserves the original resolution. If FFmpeg is missing, Loop Bench will ask before downloading it.
+VLC uses the reported frame rate for stepping. Variable frame rates and long gaps between keyframes can make seeks approximate or introduce a pause at the loop boundary. Playback previews fit within 1920 × 1080. Saving a loop uses FFmpeg on the selected section and preserves the original resolution. The required tools are included in the Windows installer.
 
 The Windows file picker remembers the paths of recently selected videos in `%LOCALAPPDATA%\Loop Bench\selected.json` for **My videos**. Dropping a file into the window can require a temporary local copy for VLC. Use **Open video** to avoid that copy. No video is uploaded to a remote service.
 
 ## Videos that won't play
 
-When neither player can open a file, Loop Bench can offer to make a compatible copy. The first time, it asks to download the converter (FFmpeg, about 120 MB, from gyan.dev). Your original file stays unchanged.
+When neither player can open a file, Loop Bench can offer to make a compatible copy. The included converter runs locally. Your original file stays unchanged.
 
 Copy-protected videos from paid courses and streaming services can't be opened.
 
@@ -79,11 +76,17 @@ What's different from the PC:
 - **Setup.exe**: double-click it. Because it isn't code-signed, Windows may show *"Windows protected your PC"*. Click *More info → Run anyway*.
 - **Zip**: right-click → *Extract All*, then double-click **`Install Loop Bench.cmd`** in the extracted folder.
 
-It installs for the current user only, with no admin rights, into `%LOCALAPPDATA%\Programs\Loop Bench`. It adds Start menu and desktop shortcuts, and an entry under *Settings → Apps*, where you uninstall it. Uninstalling leaves your videos and saved clips alone. Reinstalling keeps the downloaded tools and your folder setting.
+It installs for the current user only, with no admin rights, into `%LOCALAPPDATA%\Programs\Loop Bench`. It adds Start menu and desktop shortcuts, and an entry under *Settings → Apps*, where you uninstall it. Uninstalling leaves your videos and saved clips alone. Reinstalling refreshes the bundled tools and keeps your folder setting and any newer yt-dlp release.
 
 Setup includes Python and a private copy of [VideoLAN LibVLC 3.0.24 for Windows x64](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24). It leaves any existing VLC installation and your default media player unchanged. The browser and mobile versions continue to use browser playback.
 
-LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.2/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
+LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
+
+The Windows app runs these tools as separate programs in its private `tools` folder. Notices, build information and license texts are in `tools/NOTICE.txt` and `tools/licenses`.
+
+- FFmpeg and FFprobe 9.1 (GPLv3). [Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/ffmpeg-9.1.tar.xz).
+- yt-dlp 2026.12.12, including its JavaScript components (Windows executable under GPLv3 or later). [Upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/yt-dlp-2026.12.12.tar.gz).
+- [Deno 2.9.10](https://github.com/denoland/deno/releases/tag/v2.9.10) (MIT).
 
 ## Keyboard
 
@@ -103,9 +106,9 @@ python installer/build.py      # makes dist/LoopBench-<version>-Setup.exe and -W
 powershell -ExecutionPolicy Bypass -File tests/install_test.ps1   # installs, runs and uninstalls it in a temporary folder
 ```
 
-The build caches the Python runtime, VideoLAN NuGet package and matching VLC source archive in `installer/.cache`. It verifies the Python signature and both VideoLAN checksums. Running from source uses a local `libvlc` folder or an existing VLC 3 installation.
+The build caches dependencies in `installer/.cache`. It verifies the Python signature and checks the media tools and source archives against pinned hashes. Running from source uses a local `libvlc` folder or an existing VLC 3 installation.
 
-To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js` and `app/app.js`. Then build, commit, attach the EXE, Windows ZIP and matching VLC source archive from `dist/` to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
+To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js` and `app/app.js`. Then build, commit, attach the EXE, Windows ZIP and matching VLC, FFmpeg and yt-dlp source archives from `dist/` to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
 
 | Path | What |
 | --- | --- |
@@ -117,4 +120,4 @@ To publish a new version, raise the version in `loop_bench.py`, `installer/build
 | `app/sw.js`, `app/manifest.webmanifest` | phone install and offline use |
 | `app/vendor/mediabunny.min.mjs` | [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (MPL-2.0). See `MEDIABUNNY-LICENSE.txt` |
 | `installer/` | installer scripts, icon and `build.py` |
-| `tools/`, `config.json` | downloaded tools and your folder setting (not committed) |
+| `tools/`, `config.json` | local tools and your folder setting (not committed) |
