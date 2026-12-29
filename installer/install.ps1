@@ -21,7 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $AppName = 'Loop Bench'
-$Version = '1.0'
+$Version = '1.1'
 $RegKey  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LoopBench'
 Add-Type -AssemblyName System.Windows.Forms
 
@@ -69,7 +69,7 @@ try {
     if (Test-Path $pyDir) { Remove-Item $pyDir -Recurse -Force }
     Copy-Item (Join-Path $source 'python') $pyDir -Recurse
   }
-  foreach ($f in 'loop_bench.py', 'Loop Bench.pyw', 'README.md') {
+  foreach ($f in 'loop_bench.py', 'vlc_player.py', 'vlc_bridge.py', 'Loop Bench.pyw', 'README.md') {
     Copy-Item (Join-Path $source $f) $InstallDir -Force
   }
   foreach ($f in 'uninstall.ps1', 'loop-bench.ico') {

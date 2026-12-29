@@ -26,7 +26,7 @@ import urllib.request
 import zipfile
 import zlib
 
-VERSION = "1.0"
+VERSION = "1.1"
 # The official "embeddable" Python from python.org is bundled so Loop Bench's helper
 # (playing, YouTube, saving into folders) runs on PCs without Python.
 PYTHON_VERSION = "3.14.11"
@@ -38,6 +38,8 @@ DIST = os.path.join(ROOT, "dist")
 PAYLOAD = [  # (path in repo, path in package)
     ("app", "app"),
     ("loop_bench.py", "loop_bench.py"),
+    ("vlc_player.py", "vlc_player.py"),
+    ("vlc_bridge.py", "vlc_bridge.py"),
     ("Loop Bench.pyw", "Loop Bench.pyw"),
     ("README.md", "README.md"),
     ("installer/install.ps1", "install.ps1"),

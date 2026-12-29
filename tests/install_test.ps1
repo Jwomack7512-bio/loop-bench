@@ -20,6 +20,9 @@ try {
   Check ($r.code -eq 0) "installs: $($r.text)"
   $missing = Get-ChildItem "$root\app" -Recurse -File | Where-Object { $o = Join-Path $inst ('app' + $_.FullName.Substring("$root\app".Length)); -not (Test-Path -LiteralPath $o) -or (Get-FileHash -LiteralPath $o).Hash -ne (Get-FileHash $_.FullName).Hash }
   Check (-not $missing) "every app file is there and up to date $($missing.Name -join ', ')"
+  foreach ($module in 'vlc_player.py', 'vlc_bridge.py') {
+    Check ((Get-FileHash -LiteralPath "$inst\$module").Hash -eq (Get-FileHash -LiteralPath "$root\$module").Hash) "includes $module"
+  }
   $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$links\Loop Bench.lnk")
   Check ($lnk.TargetPath -eq (Join-Path $inst 'python\pythonw.exe') -and (Test-Path -LiteralPath $lnk.IconLocation.Split(',')[0])) 'the shortcut starts it with its own Python'
 
@@ -29,6 +32,9 @@ try {
   Check ($page -match 'name="loop-bench-helper" content="([^"]{16,})"') 'it starts and serves the app'
   $s = Invoke-RestMethod "http://127.0.0.1:$port/api/status" -Headers @{ 'X-LB-Token' = $Matches[1] }
   Check ($setup.Name -like "LoopBench-$($s.version)-*") "the version is $($s.version) everywhere"
+  if (Test-Path "$env:ProgramFiles\VideoLAN\VLC\libvlc.dll") {
+    Check ($s.vlc -eq $true) 'the bundled Python can load the VLC bridge'
+  }
   Check ($s.output_dir -eq $videos) "videos would go to $($s.output_dir)"
 
   New-Item -ItemType Directory -Force "$inst\tools" | Out-Null; 'x' | Set-Content -LiteralPath "$inst\tools\keep.txt"; '{}' | Set-Content -LiteralPath "$inst\config.json"

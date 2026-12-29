@@ -1,10 +1,12 @@
-# Loop Bench 1.0
+# Loop Bench 1.1
 
 A practice player for training videos. Mark the few seconds (or few frames) you're learning and they loop until you stop them. Slow the video down, or go through it one frame at a time and stay on a frame as long as you like.
 
 ### ⬇ [Download Loop Bench for Windows](https://github.com/Jwomack7512-bio/loop-bench/releases/latest)
 
-On the download page, get **`LoopBench-…-Setup.exe`** and double-click it. That's the whole install. It needs Windows 10 or 11.
+[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.1/LoopBench-1.1-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
+
+For direct MKV and AVI playback, install [64-bit VLC 3](https://www.videolan.org/vlc/download-windows.html) in its default folder and restart Loop Bench. VLC is optional and distributed separately. Choose **Open video** to play the original in place.
 
 ### 📱 [Open Loop Bench on a phone](https://jwomack7512-bio.github.io/loop-bench/)
 
@@ -14,9 +16,9 @@ Then add it to your home screen. See [On a phone](#on-a-phone).
 
 1. **Open a video.** Drop it on the window, press *Open video*, or paste a YouTube link (Windows only).
 2. **Mark the part.** Press **Start here** and **End here** while it plays. The part starts looping right away.
-3. **Fine-tune it.** Drag either orange end on the timeline. The picture shows the exact frame you're on.
+3. **Fine-tune it.** Drag either orange end on the timeline. The preview updates as you drag.
 4. **Pick a speed.** 100, 75, 50, 25 or 10 %, or **Frame by frame**, which holds every frame for ¼, ½, 1 or 2 seconds.
-5. **Step through it.** The two **Frame** buttons (or ← and →) move exactly one frame. Hold one down to keep going.
+5. **Step through it.** The two **Frame** buttons (or ← and →) step through the video. Hold one down to keep going.
 
 Also there:
 
@@ -43,9 +45,17 @@ Paste a link in the box at the top and press Enter. The first link asks once to 
 
 The video is saved as an MP4, up to 1080p, in `Videos\Loop Bench`. Change the folder under *☰ → Change the videos folder…*. When links stop working, use *☰ → Update YouTube downloader*: YouTube changes often, and yt-dlp keeps up with it.
 
+## Direct playback with VLC on Windows
+
+With 64-bit VLC 3 installed in its standard Windows folder, choose **Open video** to play MKV, AVI and other formats directly in Loop Bench. The player reads the original in place. The usual controls work for looping, speed, sound, stepping, zoom and mirror. The status line says **Opened with VLC**. Edge handles compatible MP4 and WebM videos first and tries VLC if it cannot display the picture.
+
+VLC uses the reported frame rate for stepping. Variable frame rates and long gaps between keyframes can make seeks approximate or introduce a pause at the loop boundary. Playback previews fit within 1920 × 1080. Saving a loop uses FFmpeg on the selected section and preserves the original resolution. If FFmpeg is missing, Loop Bench will ask before downloading it.
+
+The Windows file picker remembers the paths of recently selected videos in `%LOCALAPPDATA%\Loop Bench\selected.json` for **My videos**. Dropping a file into the window can require a temporary local copy for VLC. Use **Open video** to avoid that copy. No video is uploaded to a remote service.
+
 ## Videos that won't play
 
-Some videos, including many recorded on an iPhone, use a format Windows can't play by itself. Loop Bench offers to make a copy that plays. The first time, it asks to download the converter (FFmpeg, about 120 MB, from gyan.dev). Your original file isn't changed.
+When neither player can open a file, Loop Bench can offer to make a compatible copy. The first time, it asks to download the converter (FFmpeg, about 120 MB, from gyan.dev). Your original file stays unchanged.
 
 Copy-protected videos from paid courses and streaming services can't be opened.
 
@@ -85,6 +95,7 @@ Double-click **`Loop Bench.pyw`** to run from this folder. It needs Python 3.8 o
 node tests/run.js              # all browser tests, in headless Edge
 node tests/run.js steps loop   # just these
 python tests/helper_test.py    # the helper
+python tests/vlc_test.py       # direct playback with a generated AVI (Windows, VLC 3 and FFmpeg)
 python tests/convert_test.py   # converting videos; needs an ffmpeg.exe, and never downloads one
 python installer/build.py      # makes dist/LoopBench-<version>-Setup.exe and -Windows.zip
 powershell -ExecutionPolicy Bypass -File tests/install_test.ps1   # installs, runs and uninstalls it in a temporary folder
@@ -97,6 +108,7 @@ To publish a new version, raise the version in `loop_bench.py`, `installer/build
 | Path | What |
 | --- | --- |
 | `loop_bench.py`, `Loop Bench.pyw` | local helper and its launcher: serves the app, runs yt-dlp and FFmpeg, saves files (standard library only) |
+| `vlc_player.py`, `vlc_bridge.py`, `app/vlc.js` | local VLC decoder, desktop sessions and playback controls |
 | `app/player.js` | looping and stepping: two stacked players, and a check of every frame's own time |
 | `app/frames.js` | reads the time of every frame in a video |
 | `app/timeline.js`, `app/library.js`, `app/clip.js` | timeline, remembered videos and loops, saving clips |

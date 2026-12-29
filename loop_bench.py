@@ -27,7 +27,16 @@ import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "1.0"
+# The single-file helper also runs without the optional Windows backend.
+MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
+if MODULE_DIR not in sys.path:
+    sys.path.insert(0, MODULE_DIR)
+try:
+    import vlc_bridge as vlc
+except ImportError:
+    vlc = None
+
+VERSION = "1.1"
 DEFAULT_PORT = 47835
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "app")
@@ -479,6 +488,76 @@ def convert_video(job, src, name):
                 pass
 
 
+def export_loop(job, src, options):
+    """Encode only the selected interval. Repeat it by copying packets."""
+    start, end = float(options["start"]), float(options["end"])
+    rate, hold = float(options["rate"]), int(options["hold"])
+    count, repeats = int(options["count"]), int(options["repeats"])
+    if not (0 <= start < end and rate in (.1, .25, .5, .75, 1) and
+            hold in (0, 250, 500, 1000, 2000) and 1 <= repeats <= 50 and count > 0):
+        raise ValueError("Invalid loop settings")
+    length = count * hold / 1000 if hold else (end - start) / rate
+    if not 0 < length * repeats <= 1200:
+        raise ValueError("Choose a loop shorter than 20 minutes")
+    ff = find_ffmpeg()
+    if not ff and options.get("installConverter") is True:
+        if not install_ffmpeg(job):
+            return
+        ff = find_ffmpeg()
+    if not ff:
+        raise RuntimeError("Saving a VLC clip needs the FFmpeg converter")
+    folder = CONFIG["output_dir"]
+    os.makedirs(folder, exist_ok=True)
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    name = clean_name(os.path.splitext(options["name"])[0], "loop") + ".mp4"
+    one = os.path.join(CACHE_DIR, job.id + ".clip.mp4")
+    final = os.path.join(CACHE_DIR, job.id + ".repeat.mp4")
+    filters = ["pad=ceil(iw/2)*2:ceil(ih/2)*2"]
+    if options.get("mirror"):
+        filters.append("hflip")
+    if hold:
+        filters.append(f"setpts=N*{hold}/1000/TB")
+    elif rate != 1:
+        filters.append(f"setpts=(PTS-STARTPTS)/{rate}")
+    args = ["-ss", str(start), "-t", str(end - start), "-i", src, "-map", "0:v:0",
+            "-vf", ",".join(filters), "-c:v", "libx264", "-crf", "18", "-preset", "veryfast",
+            "-pix_fmt", "yuv420p", "-frames:v", str(count)]
+    if hold:
+        args += ["-r", f"1000/{hold}", "-fps_mode", "cfr"]
+    else:
+        args += ["-fps_mode", "passthrough"]
+    if not hold and rate == 1:
+        args += ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "160k"]
+    else:
+        args += ["-an"]
+    stages = [(args, one, length)]
+    if repeats > 1:
+        stages.append((["-stream_loop", str(repeats - 1), "-i", one, "-c", "copy"], final, length * repeats))
+    try:
+        for index, (args, output, duration) in enumerate(stages):
+            if job.state == "cancelled":
+                return
+            job.phase = "Repeating the loop" if index else "Saving the selected frames"
+            cmd = [ff, "-hide_banner", "-nostdin", "-y"] + args + ["-movflags", "+faststart", "-progress", "pipe:1", output]
+            for line in run_lines(job, cmd):
+                if line.startswith("out_time_us=") and line[12:].isdigit():
+                    job.percent = min(99, (index + int(line[12:]) / (1e6 * duration)) * 100 / len(stages))
+            if job.state == "cancelled":
+                return
+            if job.proc.returncode or not os.path.isfile(output):
+                raise RuntimeError("Could not write the selected frames")
+        dest = free_path(folder, name)
+        shutil.move(stages[-1][1], dest)
+        job.result = {"path": dest, "name": os.path.basename(dest)}
+        job.phase, job.percent, job.state = "Saved", 100, "done"
+    finally:
+        for path in (one, final):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+
 def update_ytdlp(job):
     exe = find_ytdlp()
     if not exe:
@@ -519,6 +598,8 @@ def idle_watch(server):
     while True:
         time.sleep(2)
         now = time.time()
+        if vlc:
+            vlc.expire()
         with CLIENTS_LOCK:
             for cid, seen in list(CLIENTS.items()):
                 if now - seen > 150:
@@ -580,8 +661,9 @@ class Handler(BaseHTTPRequestHandler):
     def send_file(self, path, ctype, inject=None):
         if inject is not None:
             with open(path, "rb") as fh:
+                extra = ' data-vlc="1"' if vlc and vlc.available() else ''
                 data = fh.read().replace(b'name="loop-bench-helper" content=""',
-                                         ('name="loop-bench-helper" content="' + TOKEN + '"').encode())
+                                         ('name="loop-bench-helper" content="' + TOKEN + '"' + extra).encode())
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -681,11 +763,19 @@ class Handler(BaseHTTPRequestHandler):
                 "needs": needs,
                 "output_dir": CONFIG["output_dir"],
                 "converter": bool(find_ffmpeg()),
+                "vlc": bool(vlc and vlc.available()),
             })
         m = re.fullmatch(r"/api/job/([0-9a-f]{12})", path)
         if m:
             job = JOBS.get(m.group(1))
             return self.send_json(job.view()) if job else self.send_error_json(404, "no such job")
+        if path == "/api/selected" and vlc:
+            full = vlc.resolve(query.get("id", [""])[0])
+            if not full:
+                return self.send_error_json(404, "Choose the video again")
+            return self.send_file(full, MIME.get(os.path.splitext(full)[1].lower(), "application/octet-stream"))
+        if path == "/api/vlc/frames" and vlc:
+            return vlc.frames(self, query.get("id", [""])[0])
         if path == "/api/video":
             full = own_video((query.get("path") or [""])[0])
             if not full:
@@ -700,6 +790,25 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_error_json(404, "unknown endpoint")
 
     def api_post(self, path, query):
+        if path == "/api/select-video" and vlc:
+            with _dialog_lock:
+                return self.send_json(vlc.choose())
+        if path.startswith("/api/vlc/") and vlc:
+            key = query.get("id", [""])[0]
+            if path == "/api/vlc/open":
+                return vlc.open_video(self, query, own_video)
+            if path == "/api/vlc/close":
+                vlc.close(key)
+                return self.send_json({"ok": True})
+            if path == "/api/vlc/control":
+                vlc.session(key).control(self.read_json())
+                return self.send_json({"ok": True})
+            if path == "/api/vlc/ping":
+                vlc.session(key)
+                return self.send_json({"ok": True})
+            if path == "/api/vlc/export":
+                video = vlc.session(key)
+                return self.send_json(new_job("export", export_loop, video.path, self.read_json()).view())
         if path == "/api/ping":
             touch_client(self.read_json().get("client", "?"))
             return self.send_json({"ok": True})
@@ -958,6 +1067,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if vlc:
+            vlc.shutdown()
         for job in list(JOBS.values()):
             if job.proc and job.proc.poll() is None:
                 job.proc.kill()
