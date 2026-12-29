@@ -1,11 +1,12 @@
 /* Loop Bench — the window: opening videos, loops, speeds, saving. */
 import { FrameTimes } from "./frames.js";
+import { VlcPlayer } from "./vlc.js";
 import { Player } from "./player.js";
 import { Timeline } from "./timeline.js";
 import * as Lib from "./library.js";
 import { abilities, join, saveClip } from "./clip.js";
 
-const VERSION = "1.0";
+const VERSION = "1.1";
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -86,7 +87,30 @@ const S = {
 const loopNow = () => S.loops.find((l) => l.id === S.cur) || null;
 const speedNow = () => loopNow() || S.whole;
 $("pic").innerHTML = '<div id="flip" style="position:absolute;inset:0"></div>';
-const player = new Player($("flip"));
+const browserPlayer = new Player($("flip"));
+const vlcPlayer = new VlcPlayer($("flip"), api, helper.token);
+let player = browserPlayer;
+const selectedUrl = id => "/api/selected?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(helper.token);
+const useVlc = () => helper.on && (helper.status?.vlc || document.querySelector('[name="loop-bench-helper"]').dataset.vlc) && typeof VideoFrame !== "undefined";
+async function openVlc(what, signal) {
+  busyText("Opening with VLC", what.file && !what.selected ? "Reading the original file locally" : "Loading the first frame");
+  player.unload();
+  player = vlcPlayer;
+  S.frames = null;
+  try {
+    await player.load(what, signal);
+    S.frames = player.frames;
+    await adopt(what);
+    unbusy();
+    status("Opened with VLC · Frame positions use the reported frame rate.");
+    return true;
+  } catch (e) {
+    player.unload(); player = browserPlayer;
+    if (e.name === "AbortError" || signal.aborted) throw new DOMException("Cancelled", "AbortError");
+    console.warn("VLC playback unavailable", e.message);
+    return false;
+  }
+}
 
 /* ---------------------------------------------------------------- undo/redo */
 const hist = { undo: [], redo: [] };
@@ -140,14 +164,24 @@ async function openVideo(what) {
   const signal = busy("Opening", what.name || (what.file && what.file.name) || "", true);
   player.pause();
   await saveNow();
-  const src = what.file || pathUrl(what.path), url = what.file ? URL.createObjectURL(what.file) : src;
+  if (helper.on && !helper.status && !useVlc()) await refreshHelper();
+  const src = what.file || (what.selected ? selectedUrl(what.selected) : pathUrl(what.path));
+  const url = what.file ? URL.createObjectURL(what.file) : src;
+  const name = what.name || what.file?.name || "";
+  const direct = useVlc() && /\.(mkv|avi|wmv|mpg|mpeg|ts|mts|m2ts|vob|flv|asf|divx|mxf)$/i.test(name);
+  if (S.url?.startsWith("blob:")) URL.revokeObjectURL(S.url);
+  S.frames = null; S.url = url; S.src = src;
+  player.unload(); player = browserPlayer;
   try {
+    if (direct && await openVlc(what, signal)) return;
     let frames = null, unread = null;
     try { frames = await FrameTimes.read(src.startsWith ? new URL(src, location.href).href : src, { signal, onProgress: (p) => { busyText(null, "Reading the frames"); busyBar(p); } }); }
     catch (e) { if (e.name === "AbortError") throw e; unread = e; }
-    if (S.url && S.url.startsWith("blob:")) URL.revokeObjectURL(S.url);
-    S.frames = null; S.url = url; S.src = src;
-    await player.load(url, frames);
+    try { await player.load(url, frames); }
+    catch (e) {
+      if (!direct && useVlc() && e.code === "unplayable" && await openVlc(what, signal)) return;
+      throw e;
+    }
     S.frames = player.frames;
     await adopt(what);
     unbusy();
@@ -162,10 +196,12 @@ async function openVideo(what) {
 }
 async function adopt(what) {
   const file = what.file, f = S.frames;
-  let rec = what.rec || (file && (await Lib.find(file).catch(() => null)));
-  if (!rec) rec = { id: Lib.newId(), name: file ? file.name : what.name, title: what.title || stripExt(file ? file.name : what.name), size: file ? file.size : what.size || 0, modified: file ? file.lastModified : 0, loops: [], added: Date.now() };
+  const fingerprint = file || (what.selected && { name: what.name, size: what.size, lastModified: what.modified });
+  let rec = what.rec || (fingerprint && (await Lib.find(fingerprint).catch(() => null)));
+  if (!rec) rec = { id: Lib.newId(), name: file ? file.name : what.name, title: what.title || stripExt(file ? file.name : what.name), size: file ? file.size : what.size || 0, modified: file ? file.lastModified : what.modified || 0, loops: [], added: Date.now() };
   if (what.link) rec.link = what.link;
-  if (what.path) rec.source = { type: "path", path: what.path };
+  if (what.selected) rec.source = { type: "selected", id: what.selected };
+  else if (what.path) rec.source = { type: "path", path: what.path };
   else if (what.handle) rec.source = { type: "handle", handle: what.handle };
   rec.duration = f.end;
   S.rec = rec;
@@ -184,7 +220,7 @@ async function adopt(what) {
   status(S.loops.length ? `Welcome back. ${S.loops.length} ${S.loops.length === 1 ? "loop" : "loops"} saved for this video.` : "Play to the part you're learning, then press Start here and End here.");
   rec.thumb = rec.thumb || (await thumbnail());
   await saveNow();
-  if (file && !what.handle && (!rec.source || rec.source.type === "none")) {      // phones: keep a copy
+  if (file && !what.handle && player !== vlcPlayer && (!rec.source || rec.source.type === "none")) {      // phones: keep a copy
     const kept = await Lib.keepCopy(rec.id, file).catch(() => false);
     rec.source = { type: kept ? "copy" : "none" };
     await saveNow();
@@ -198,8 +234,8 @@ function closeVideo() {
 }
 async function thumbnail() {
   try {
-    const v = player.spare, c = document.createElement("canvas"); c.width = 128; c.height = 76;
-    await player.park(1 - player.k, Math.floor(S.frames.length * 0.3));
+    const v = player === vlcPlayer ? player.cv : player.spare, c = document.createElement("canvas"); c.width = 128; c.height = 76;
+    if (player !== vlcPlayer) await player.park(1 - player.k, Math.floor(S.frames.length * 0.3));
     const s = Math.max(c.width / v.videoWidth, c.height / v.videoHeight), w = v.videoWidth * s, h = v.videoHeight * s;
     c.getContext("2d").drawImage(v, (c.width - w) / 2, (c.height - h) / 2, w, h);
     return c.toDataURL("image/jpeg", 0.7);
@@ -209,7 +245,7 @@ async function thumbnail() {
 /* ------------------------------------------------- videos that don't play */
 async function cantPlay(what) {
   const name = what.name || (what.file && what.file.name) || "This video";
-  if (!helper.on || !what.file) {
+  if (!helper.on || (!what.file && !what.selected)) {
     status(`“${name}” is in a format this ${helper.on ? "app" : "device"} can't play. Save it as MP4 (H.264) and try again.`, "warn");
     return;
   }
@@ -223,7 +259,8 @@ async function cantPlay(what) {
   if (!ok) { status("Not converted"); return; }
   const signal = busy("Getting the video ready", name, true);
   try {
-    const job = await api("/api/convert?name=" + encodeURIComponent(name), { body: what.file, signal });
+    const original = what.file || await (await fetch(selectedUrl(what.selected), { signal })).blob();
+    const job = await api("/api/convert?name=" + encodeURIComponent(name), { body: original, signal });
     const fin = await pollJob(job.id, (j) => { busyText(j.phase, j.detail); busyBar(j.percent != null ? j.percent / 100 : null); }, () => signal.aborted);
     unbusy();
     if (fin.state === "cancelled") { status("Cancelled"); return; }
@@ -237,6 +274,13 @@ async function cantPlay(what) {
 
 /* ------------------------------------------------------- choosing a file */
 async function pick() {
+  if (useVlc()) {
+    try {
+      const chosen = await api("/api/select-video", { body: "" });
+      if (chosen.selected) await openVideo(chosen);
+      return;
+    } catch (e) { console.warn("Using the browser file picker", e.message); }
+  }
   if (window.showOpenFilePicker) {
     try {
       const [h] = await showOpenFilePicker({ types: [{ description: "Videos", accept: { "video/*": [".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".wmv", ".mpg", ".mpeg", ".ts", ".3gp"] } }] });
@@ -251,6 +295,10 @@ async function openRec(rec) {
   if ($("dlgRecent").open) $("dlgRecent").close();
   const src = rec.source || { type: "none" };
   try {
+    if (src.type === "selected" && helper.on) {
+      const response = await fetch(selectedUrl(src.id), { headers: { Range: "bytes=0-0" } });
+      if (response.ok) return await openVideo({ selected: src.id, name: rec.name, size: rec.size, rec });
+    }
     if (src.type === "path" && helper.on) return await openVideo({ path: src.path, name: rec.name, rec });
     if (src.type === "handle") {
       const o = { mode: "read" };
@@ -461,10 +509,14 @@ function syncSound() {
 function syncPlay() {
   $("btnPlay").innerHTML = icon(player.playing ? "pause" : "play"); $("btnPlay").setAttribute("aria-label", player.playing ? "Pause" : "Play");
 }
+vlcPlayer.addEventListener("failure", e => { closeVideo(); status(e.detail, "warn"); });
+addEventListener("pagehide", () => vlcPlayer.unload());
+for (const player of [browserPlayer, vlcPlayer]) {
 player.addEventListener("frame", syncPos);
 player.addEventListener("state", () => { syncPlay(); if (!player.playing) save(); });
 player.addEventListener("again", () => { S.rounds++; syncBadge(); });
 player.addEventListener("blocked", () => status("Press play to start"));
+}
 
 $("loops").onclick = (e) => {
   const li = e.target.closest("li"); if (!li || e.target.matches("input")) return;
@@ -575,7 +627,7 @@ const SPEEDS = [[1, 0], [0.75, 0], [0.5, 0], [0.25, 0], [0.1, 0], [1, 250], [1, 
 let saving = null, ready = null;
 function openSave() {
   const l = loopNow(); if (!l) { status(S.frames ? "Choose or make a loop first, then save it." : "Open a video first."); return; }
-  if (!S.can.clips) { status("This browser can't save videos. Try the newest Edge or Chrome, or iOS 16.4 or later.", "warn"); return; }
+  if (!S.can.clips && player !== vlcPlayer) { status("This browser can't save videos. Try the newest Edge or Chrome, or iOS 16.4 or later.", "warn"); return; }
   player.pause();
   $("saveSpeed").innerHTML = SPEEDS.map(([r, h]) => `<option value="${r},${h}">${h ? `Frame by frame, ${HOLDS[h]} each` : Math.round(r * 100) + "%"}</option>`).join("");
   $("saveSpeed").value = `${l.hold ? 1 : l.rate},${l.hold || 0}`;
@@ -587,7 +639,7 @@ const saveChoice = () => { const [rate, hold] = $("saveSpeed").value.split(",").
 function nameClip() { const l = loopNow(), c = saveChoice(); $("saveName").value = safeName(`${S.rec.title.slice(0, 70)} - ${l.name} (${c.hold ? "frame by frame" : Math.round(c.rate * 100) + "%"})`, "loop").replace("%", " percent"); }
 function saveNote() {
   const l = loopNow(), c = saveChoice(), f = S.frames, len = (c.hold ? ((l.b - l.a + 1) * c.hold) / 1000 : f.span(l.a, l.b) / c.rate) * c.repeats;
-  const sound = c.rate === 1 && !c.hold && S.can.sound && f.info.hasAudio, long = len > 1200;
+  const sound = c.rate === 1 && !c.hold && (player === vlcPlayer || S.can.sound) && f.info.hasAudio, long = len > 1200;
   $("saveNote").className = "note" + (long ? " warn" : "");
   $("saveNote").textContent = long ? `That would be ${howLong(len)} long. Choose fewer repeats; 20 minutes is the most.` : `The video will be ${howLong(len)} long, ${sound ? "with sound" : "without sound"}${S.mirror ? ", mirrored" : ""}.`;
   $("saveGo").disabled = long; $("saveGo").textContent = "Save"; ready = null;
@@ -605,6 +657,34 @@ $("saveGo").onclick = async () => {
   lock(true); $("saveBar").hidden = false; const bar = $("saveBar").firstElementChild; bar.style.width = 0;
   $("saveNote").className = "note"; $("saveNote").textContent = "Saving…";
   try {
+    if (player === vlcPlayer) {
+      if (!helper.status?.converter) await refreshHelper();
+      const installConverter = !helper.status?.converter;
+      if (installConverter && !await ask({
+        title: "Download FFmpeg to save clips?",
+        body: "Loop Bench uses FFmpeg to save the selected part as an MP4. You can keep playing the original without it.",
+        hint: "One-time download of about 120 MB from gyan.dev.",
+        yes: "Download and save",
+      })) {
+        $("saveBar").hidden = true;
+        saveNote();
+        return;
+      }
+      const job = await api("/api/vlc/export?id=" + player.id, { json: {
+        installConverter,
+        name, start: S.frames.start(l.a), end: S.frames.stop(l.b), count: l.b - l.a + 1, ...c, mirror: S.mirror,
+      } });
+      const fin = await pollJob(job.id, j => {
+        bar.style.width = (j.percent || 0) + "%";
+        $("saveNote").textContent = j.phase;
+      }, () => ctl.signal.aborted);
+      if (fin.state !== "done") throw Error(fin.error || "Cancelled");
+      if (installConverter) refreshHelper();
+      const r = fin.result;
+      saving = null; $("dlgSave").close();
+      status(`Saved “${r.name}”`, "", { label: "Show in folder", run: () => api("/api/open-folder", { json: { path: r.path } }).catch(e => status(e.message, "warn")) });
+      return;
+    }
     const blob = await saveClip({ src: typeof S.src === "string" ? new URL(S.src, location.href).href : S.src, frames: S.frames, a: l.a, b: l.b, ...c, mirror: S.mirror, sound: true, title: l.name }, (p) => { bar.style.width = p * 100 + "%"; }, ctl.signal);
     if (helper.on) {
       const r = await api("/api/save?name=" + encodeURIComponent(name), { body: blob });
@@ -745,4 +825,4 @@ if (helper.on) {
   $("welcomeText").textContent = "Choose a video from your phone. Then pick the part you're learning, and it loops until you stop it.";
 }
 if (!helper.on && "serviceWorker" in navigator && (location.protocol === "https:" || new URLSearchParams(location.search).has("sw"))) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.LoopBench = { S, player, openVideo, tl, Lib };      // for the tests
+window.LoopBench = { S, get player() { return player; }, openVideo, tl, Lib };      // for the tests
