@@ -1,4 +1,5 @@
 /* Loop Bench — the window: opening videos, loops, speeds, saving. */
+import { setupLibrary } from "./clips.js";
 import { FrameTimes } from "./frames.js";
 import { VlcPlayer } from "./vlc.js";
 import { Player } from "./player.js";
@@ -6,7 +7,7 @@ import { Timeline } from "./timeline.js";
 import * as Lib from "./library.js";
 import { abilities, join, saveClip } from "./clip.js";
 
-const VERSION = "1.3";
+const VERSION = "1.4";
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -90,6 +91,7 @@ $("pic").innerHTML = '<div id="flip" style="position:absolute;inset:0"></div>';
 const browserPlayer = new Player($("flip"));
 const vlcPlayer = new VlcPlayer($("flip"), api, helper.token);
 let player = browserPlayer;
+let syncLibrary;
 const selectedUrl = id => "/api/selected?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(helper.token);
 const useVlc = () => helper.on && (helper.status?.vlc || document.querySelector('[name="loop-bench-helper"]').dataset.vlc) && typeof VideoFrame !== "undefined";
 async function openVlc(what, signal) {
@@ -480,6 +482,7 @@ function sync() {
     b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
   }
   $("holdWrap").hidden = !s.hold; if (s.hold) $("optHold").value = s.hold;
+  syncLibrary?.();
   $("btnSave").disabled = !l; $("btnSave").title = l ? "Save this loop as its own video (S)" : "Choose a loop first";
   syncBadge(); syncSound();
   // the list
@@ -763,6 +766,7 @@ menu.onclick = async (e) => {
 
 /* =============================================================== keyboard */
 addEventListener("keydown", (e) => {
+  if ($("clipsDialog").open) return;
   const el = document.activeElement, typing = el && (el.matches("input:not([type=file]), textarea, select"));
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.ctrlKey || e.metaKey) {
@@ -796,6 +800,7 @@ addEventListener("dragleave", (e) => { if (hasFiles(e) && --depth <= 0) { depth 
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", async (e) => {
   e.preventDefault(); depth = 0; $("dropHint").hidden = true;
+  if ($("clipsDialog").open) return;
   const it = e.dataTransfer.items[0], file = e.dataTransfer.files[0];
   if (!file) { const t = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain"); if (helper.on && /^https?:/.test(t)) fetchUrl(t.split("\n")[0]); return; }
   const h = it && it.getAsFileSystemHandle ? await it.getAsFileSystemHandle().catch(() => null) : null;
@@ -815,6 +820,24 @@ function fitWindow() {
 applyTheme(PREFS.theme); $("aboutVersion").textContent = VERSION; sync(); renderRecent();
 abilities().then((c) => { S.can = c; });
 if (helper.on) {
+  syncLibrary = setupLibrary({
+    api, pollJob, status, fmt, token: helper.token,
+    pauseEditor: () => player.pause(),
+    selection() {
+      const loop = loopNow();
+      if (!loop || !S.frames || !S.rec) return null;
+      const options = {
+        name: /^Loop [0-9]+$/.test(loop.name) ? S.rec.title + " · " + loop.name : loop.name || S.rec.title,
+        start: S.frames.start(loop.a), end: S.frames.stop(loop.b),
+        count: loop.b - loop.a + 1, speed: loop.rate || 1, mirror: S.mirror,
+      };
+      if (player === vlcPlayer) options.session = player.id;
+      else if (S.src instanceof Blob) return { file: S.src, options };
+      else if (S.rec.source?.type === "selected") options.selected = S.rec.source.id;
+      else options.path = S.rec.source?.path;
+      return { options };
+    },
+  });
   $("urlForm").hidden = false;
   $("welcomeText").textContent = "Drop a video anywhere in this window, or paste a YouTube link above. Then pick the part you're learning, and it loops until you stop it.";
   fitWindow(); refreshHelper();
