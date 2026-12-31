@@ -18,6 +18,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -36,7 +37,7 @@ try:
 except ImportError:
     vlc = None
 
-VERSION = "1.3"
+VERSION = "1.4"
 DEFAULT_PORT = 47835
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "app")
@@ -275,6 +276,7 @@ def run_lines(job, args):
         job.tail = (job.tail + [line])[-30:]
         yield line
     job.proc.wait()
+    job.proc.stdout.close()
     return
 
 
@@ -490,7 +492,88 @@ def convert_video(job, src, name):
                 pass
 
 
-def export_loop(job, src, options):
+
+# A clip is committed by renaming its directory only after the MP4, poster
+# and metadata are complete. Recent-video pruning never sees these files.
+def library_folder():
+    return os.path.join(default_output_dir(), "Clip Library")
+
+
+def clip_file(key, filename):
+    if not re.fullmatch(r"[a-f0-9]{32}", key):
+        return None
+    folder = os.path.join(os.path.realpath(library_folder()), key)
+    path = os.path.join(folder, filename)
+    return path if os.path.isfile(path) and os.path.realpath(path) == path else None
+
+
+def library_items():
+    try:
+        keys = os.listdir(library_folder())
+    except FileNotFoundError:
+        return []
+    items = []
+    for key in keys:
+        meta = clip_file(key, "info.json")
+        if not meta:
+            continue
+        try:
+            with open(meta, encoding="utf-8") as f:
+                info = json.load(f)
+            items.append(dict(id=key, name=str(info["name"]), duration=float(info["duration"]),
+                              created=int(info["created"]), rate=float(info["rate"]),
+                              mirror=bool(info["mirror"]), missing=not clip_file(key, "clip.mp4")))
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return sorted(items, key=lambda item: item["created"], reverse=True)
+
+
+def publish_clip(job, ff, output, options, length):
+    root = library_folder()
+    os.makedirs(root, exist_ok=True)
+    key = uuid.uuid4().hex
+    pending = os.path.join(root, ".saving-" + key)
+    os.mkdir(pending)
+    try:
+        if job.state == "cancelled":
+            return
+        job.phase = "Checking saved clip"
+        video = os.path.join(pending, "clip.mp4")
+        shutil.move(output, video)
+        # Reopen the output and decode a frame before the clip becomes visible.
+        poster = os.path.join(pending, "poster.jpg")
+        for _ in run_lines(job, [ff, "-nostdin", "-v", "error", "-i", video, "-frames:v", "1",
+                                 "-vf", "scale=384:-2", "-q:v", "3", "-update", "1", poster]):
+            pass
+        if job.proc.returncode or not os.path.isfile(poster):
+            raise ValueError("Couldn't verify the saved clip")
+        info = dict(name=clean_name(options.get("name"), "Loop"), duration=length,
+                    rate=options.get("speed", 1), mirror=bool(options.get("mirror")),
+                    created=int(time.time() * 1000))
+        with open(os.path.join(pending, "info.json"), "w", encoding="utf-8") as f:
+            json.dump(info, f)
+        with JOBS_LOCK:
+            if job.state != "running":
+                return
+            os.rename(pending, os.path.join(root, key))
+            job.result = dict(id=key, name=info["name"])
+            job.phase, job.percent, job.state = "Saved", 100, "done"
+    finally:
+        shutil.rmtree(pending, ignore_errors=True)
+
+
+def save_library_clip(job, src, options, release):
+    try:
+        if options.get("speed") not in (1, .75, .5, .25, .1):
+            raise ValueError("Invalid speed")
+        settings = dict(start=options["start"], end=options["end"], count=options["count"],
+                        name="clip.mp4", rate=1, hold=0, repeats=1)
+        export_loop(job, src, settings, library=options)
+    finally:
+        release()
+
+
+def export_loop(job, src, options, library=None):
     """Encode only the selected interval. Repeat it by copying packets."""
     start, end = float(options["start"]), float(options["end"])
     rate, hold = float(options["rate"]), int(options["hold"])
@@ -508,7 +591,7 @@ def export_loop(job, src, options):
         ff = find_ffmpeg()
     if not ff:
         raise RuntimeError("Saving a VLC clip needs the FFmpeg converter")
-    folder = CONFIG["output_dir"]
+    folder = library_folder() if library is not None else CONFIG["output_dir"]
     os.makedirs(folder, exist_ok=True)
     os.makedirs(CACHE_DIR, exist_ok=True)
     name = clean_name(os.path.splitext(options["name"])[0], "loop") + ".mp4"
@@ -548,6 +631,8 @@ def export_loop(job, src, options):
                 return
             if job.proc.returncode or not os.path.isfile(output):
                 raise RuntimeError("Could not write the selected frames")
+        if library is not None:
+            return publish_clip(job, ff, one, library, length)
         dest = free_path(folder, name)
         shutil.move(stages[-1][1], dest)
         job.result = {"path": dest, "name": os.path.basename(dest)}
@@ -754,6 +839,17 @@ class Handler(BaseHTTPRequestHandler):
                        inject=True if rel == "index.html" else None)
 
     def api_get(self, path, query):
+        if path == "/api/clips":
+            try:
+                return self.send_json({"clips": library_items()})
+            except OSError as exc:
+                return self.send_error_json(500, str(exc))
+        m = re.fullmatch(r"/api/clips/([0-9a-f]{32})/(clip\.mp4|poster\.jpg)", path)
+        if m:
+            file = clip_file(*m.groups())
+            if not file:
+                return self.send_error_json(404, "Clip unavailable")
+            return self.send_file(file, "video/mp4" if file.endswith(".mp4") else "image/jpeg")
         if path == "/api/status":
             exe = find_ytdlp()
             runtime, _ = js_runtime()
@@ -791,7 +887,37 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error_json(404, "media not found")
         return self.send_error_json(404, "unknown endpoint")
 
+
+    def add_clip(self, query):
+        # Only accept a session, a picker grant, a managed path or uploaded bytes.
+        release = lambda: None
+        if "upload" in query:
+            options = json.loads(query["upload"][0])
+            tmp = tempfile.TemporaryDirectory(prefix="loopbench-input-")
+            release = tmp.cleanup
+            src = os.path.join(tmp.name, "input")
+            try:
+                with open(src, "wb") as f:
+                    if self.receive(f, 64 * 1024 ** 3) is None:
+                        raise ValueError("Upload interrupted")
+            except Exception:
+                release()
+                raise
+        else:
+            options = self.read_json()
+            if options.get("session") and vlc:
+                src, release = vlc.retain_for_save(options["session"])
+            elif options.get("selected") and vlc:
+                src = vlc.resolve(options["selected"])
+            else:
+                src = own_video(options.get("path"))
+        if not src:
+            return self.send_error_json(404, "Reopen the original video to save this clip")
+        return self.send_json(new_job("library", save_library_clip, src, options, release).view())
+
     def api_post(self, path, query):
+        if path == "/api/clips":
+            return self.add_clip(query)
         if path == "/api/select-video" and vlc:
             with _dialog_lock:
                 return self.send_json(vlc.choose())
@@ -831,10 +957,11 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/job/([0-9a-f]{12})/cancel", path)
         if m:
             job = JOBS.get(m.group(1))
-            if job and job.state == "running":
-                job.state = "cancelled"
-                if job.proc and job.proc.poll() is None:
-                    job.proc.kill()
+            with JOBS_LOCK:
+                if job and job.state == "running":
+                    job.state = "cancelled"
+                    if job.proc and job.proc.poll() is None:
+                        job.proc.kill()
             return self.send_json({"ok": True})
         if path == "/api/save":
             return self.save_upload(query)

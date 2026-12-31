@@ -1,16 +1,24 @@
-# Loop Bench 1.3
+# Loop Bench 1.4
 
 A practice player for training videos. Mark the few seconds (or few frames) you're learning and they loop until you stop them. Slow the video down, or go through it one frame at a time and stay on a frame as long as you like.
 
 ### ⬇ [Download Loop Bench for Windows](https://github.com/Jwomack7512-bio/loop-bench/releases/latest)
 
-[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/LoopBench-1.3-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
+[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/LoopBench-1.4-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
 
 Both Windows downloads include Python, the VLC playback engine, FFmpeg, FFprobe, yt-dlp and Deno. Open MKV and AVI files, convert videos and save clips offline. YouTube links require an internet connection.
 
 ### 📱 [Open Loop Bench on a phone](https://jwomack7512-bio.github.io/loop-bench/)
 
 Then add it to your home screen. See [On a phone](#on-a-phone).
+
+## Clip Library on Windows
+
+1. Mark a loop and click **Add to Library**. The original can keep playing. This saves just the selected section once, with audio when available. You can still use **Save as video** to export repetitions.
+2. Wait for the confirmation before moving the original. Each clip has a separate MP4 in a unique folder under **Videos → Loop Bench → Clip Library**. Even if a video leaves **My videos**, its finished clips stay in the library. Moving or deleting a library MP4 makes that clip unavailable.
+3. Open **Clip Library** and choose one to six thumbnails in playback order. Click **Play clip** or **Play together**. Each clip repeats at its own pace.
+4. Use the controls under any clip or **Play All**, **Pause All** and **Restart All** for the group. Click the speaker on one clip to hear it. Selecting another speaker switches the sound. The grid starts muted.
+5. Choose **Change clips** to change the selection or **Back to editor** to close the grid. If high-resolution videos stutter, try fewer clips.
 
 ## How to use it
 
@@ -80,12 +88,12 @@ It installs for the current user only, with no admin rights, into `%LOCALAPPDATA
 
 Setup includes Python and a private copy of [VideoLAN LibVLC 3.0.24 for Windows x64](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24). It leaves any existing VLC installation and your default media player unchanged. The browser and mobile versions continue to use browser playback.
 
-LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
+LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
 
 The Windows app runs these tools as separate programs in its private `tools` folder. Notices, build information and license texts are in `tools/NOTICE.txt` and `tools/licenses`.
 
-- FFmpeg and FFprobe 9.1 (GPLv3). [Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/ffmpeg-9.1.tar.xz).
-- yt-dlp 2026.12.12, including its JavaScript components (Windows executable under GPLv3 or later). [Upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.3/yt-dlp-2026.12.12.tar.gz).
+- FFmpeg and FFprobe 9.1 (GPLv3). [Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/ffmpeg-9.1.tar.xz).
+- yt-dlp 2026.12.12, including its JavaScript components (Windows executable under GPLv3 or later). [Upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/yt-dlp-2026.12.12.tar.gz).
 - [Deno 2.9.10](https://github.com/denoland/deno/releases/tag/v2.9.10) (MIT).
 
 ## Keyboard
@@ -99,6 +107,7 @@ Double-click **`Loop Bench.pyw`** to run from this folder. It needs Python 3.8 o
 ```
 node tests/run.js              # all browser tests, in headless Edge
 node tests/run.js steps loop   # just these
+python tests/library_test.py   # standalone copies, duplicate names, missing files, cleanup
 python tests/helper_test.py    # the helper
 python tests/vlc_test.py       # direct playback with a generated AVI (Windows, VLC 3 and FFmpeg)
 python tests/convert_test.py   # converting videos; needs an ffmpeg.exe, and never downloads one

@@ -21,7 +21,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $AppName = 'Loop Bench'
-$Version = '1.3'
+$Version = '1.4'
 $RegKey  = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LoopBench'
 Add-Type -AssemblyName System.Windows.Forms
 

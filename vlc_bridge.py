@@ -13,6 +13,27 @@ EXTS = set('.avi .mkv .mov .mp4 .m4v .webm .wmv .mpg .mpeg .ts .mts .m2ts .3gp .
 STORE = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "Loop Bench", "selected.json")
 LOCK = threading.RLock()
 SESSIONS = {}
+# Hold dropped originals until all saves using them finish.
+SAVES = {}
+
+
+def retain_for_save(key):
+    with LOCK:
+        video = session(key)
+        tmp = SESSIONS[key][1]
+        if tmp:
+            SAVES[key] = SAVES.get(key, 0) + 1
+
+    def release():
+        if tmp:
+            with LOCK:
+                SAVES[key] -= 1
+                if not SAVES[key]:
+                    del SAVES[key]
+                    if key not in SESSIONS:
+                        tmp.cleanup()
+
+    return video.path, release
 
 
 def available():
@@ -84,13 +105,13 @@ $form.Dispose()
 def close(key):
     with LOCK:
         entry = SESSIONS.pop(key, None)
-    if entry:
-        video, tmp, _ = entry
-        try:
-            video.close()
-        finally:
-            if tmp:
-                tmp.cleanup()
+        if entry:
+            video, tmp, _ = entry
+            try:
+                video.close()
+            finally:
+                if tmp and key not in SAVES:
+                    tmp.cleanup()
 
 
 def expire():

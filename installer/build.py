@@ -29,7 +29,7 @@ import urllib.request
 import zipfile
 import zlib
 
-VERSION = "1.3"
+VERSION = "1.4"
 # The official "embeddable" Python from python.org is bundled so Loop Bench's helper
 # (playing, YouTube, saving into folders) runs on PCs without Python.
 PYTHON_VERSION = "3.14.11"
@@ -147,7 +147,8 @@ def bundled_python():
     # make sure these really are the Python Software Foundation's signed files
     ps = ("$s = Get-AuthenticodeSignature -FilePath '{}'; "
           "'{{0}}|{{1}}' -f $s.Status, $s.SignerCertificate.Subject").format(os.path.join(folder, "pythonw.exe"))
-    out = subprocess.run(["powershell.exe", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.strip()
+    shell = shutil.which("pwsh.exe") or "powershell.exe"
+    out = subprocess.run([shell, "-NoProfile", "-Command", ps], capture_output=True, text=True, check=True).stdout.strip()
     if not out.startswith("Valid|") or "Python Software Foundation" not in out:
         raise SystemExit("pythonw.exe in the embeddable package is not validly signed: " + out)
     print("bundling Python", PYTHON_VERSION, "(signature:", out.split("|")[1].split(",")[0] + ")")

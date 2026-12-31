@@ -17,6 +17,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
     <symbol id="i-logo" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="var(--accent)" stroke="none"/><g stroke="var(--accent-ink)" stroke-width="1.9"><path d="M17.9 9.2A6.6 6.6 0 1 0 18.6 12"/><path d="M18.9 5.6v4h-4"/></g><path d="M10.4 9.3v5.4L14.8 12z" fill="var(--accent-ink)" stroke="none"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
@@ -48,6 +49,7 @@
   <header class="toolbar">
     <div class="brand"><svg class="logo"><use href="#i-logo"/></svg><span>Loop Bench</span></div>
     <button class="tbtn" id="btnOpen" title="Open a video (Ctrl+O)"><svg><use href="#i-open"/></svg><span>Open video</span></button>
+    <button class="tbtn" id="openClips" hidden title="Clip Library" aria-label="Clip Library"><svg><use href="#i-grid"/></svg><span>Clip Library</span></button>
     <button class="tbtn" id="btnRecent" title="Videos you worked with before (Ctrl+H)"><svg><use href="#i-clock"/></svg><span>My videos</span></button>
     <form class="urlbox" id="urlForm" autocomplete="off" hidden>
       <svg><use href="#i-link"/></svg>
@@ -136,7 +138,10 @@
       <div class="phead"><h2>Loops</h2></div>
       <ul class="loops" id="loops"></ul>
       <p class="hint" id="loopHint"></p>
-      <div class="pfoot"><button class="tbtn primary wide" id="btnSave" disabled><svg><use href="#i-save"/></svg><span>Save as video…</span></button></div>
+      <div class="pfoot">
+        <div class="clip-add"><button class="tbtn wide" id="addClip" disabled hidden>Add to Library</button>
+          <button class="tbtn" id="cancelClip" hidden>Cancel</button></div>
+        <button class="tbtn primary wide" id="btnSave" disabled><svg><use href="#i-save"/></svg><span>Save as video…</span></button></div>
     </aside>
   </main>
 
@@ -149,6 +154,25 @@
 </div>
 
 <input type="file" id="filePick" accept="video/*,.mkv,.mov,.m4v,.mp4,.webm,.avi,.wmv" hidden>
+
+<dialog id="clipsDialog" class="dlg" aria-label="Clip Library">
+  <div id="clipPicker">
+    <header><svg><use href="#i-grid"/></svg><h3>Clip Library</h3><span class="spacer"></span>
+      <button class="tbtn" id="closeClips">Back to editor</button></header>
+    <div class="clip-scroll"><p id="clipNote" role="status"></p><div id="clipList"></div></div>
+    <footer><span id="clipCount" role="status"></span><span class="spacer"></span>
+      <button class="linkbtn" id="clearClips">Clear selection</button>
+      <button class="tbtn primary" id="playClips" disabled>Play together</button></footer>
+  </div>
+  <div id="clipStage" hidden>
+    <header><button class="tbtn" id="changeClips"><svg><use href="#i-grid"/></svg>Change clips</button>
+      <span class="spacer"></span><button class="tbtn" id="closeGrid">Back to editor</button></header>
+    <div id="clipGrid"></div>
+    <footer><button class="tbtn primary" id="playGrid"><svg><use href="#i-play"/></svg>Play All</button>
+      <button class="tbtn" id="pauseGrid"><svg><use href="#i-pause"/></svg>Pause All</button>
+      <button class="tbtn" id="restartGrid"><svg><use href="#i-undo"/></svg>Restart All</button></footer>
+  </div>
+</dialog>
 
 <dialog id="dlgSave" class="dlg"><form method="dialog">
   <h3>Save as video</h3>
