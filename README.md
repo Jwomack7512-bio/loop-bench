@@ -1,16 +1,22 @@
-# Loop Bench 1.4
+# Loop Bench 1.5
 
 A practice player for training videos. Mark the few seconds (or few frames) you're learning and they loop until you stop them. Slow the video down, or go through it one frame at a time and stay on a frame as long as you like.
 
 ### ⬇ [Download Loop Bench for Windows](https://github.com/Jwomack7512-bio/loop-bench/releases/latest)
 
-[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/LoopBench-1.4-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
+[Download the Windows installer](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.5/LoopBench-1.5-Setup.exe) for 64-bit Windows 10 or 11. Double-click it to install Loop Bench.
 
 Both Windows downloads include Python, the VLC playback engine, FFmpeg, FFprobe, yt-dlp and Deno. Open MKV and AVI files, convert videos and save clips offline. YouTube links require an internet connection.
 
 ### 📱 [Open Loop Bench on a phone](https://jwomack7512-bio.github.io/loop-bench/)
 
 Then add it to your home screen. See [On a phone](#on-a-phone).
+
+## Compare loops from one video
+
+Mark at least two loops. In **Loops**, check the boxes beside two to six loops in the order you want them displayed, then choose **Play side by side**. Each pane repeats its own range using the original video. No library copy or export is needed.
+
+Click **Change loops** to adjust the selection. Click **Clear selection** to uncheck them all. Clicking a loop name still opens it for editing. Use **Clip Library** when comparing saved clips from different videos.
 
 ## Clip Library on Windows
 
@@ -88,12 +94,12 @@ It installs for the current user only, with no admin rights, into `%LOCALAPPDATA
 
 Setup includes Python and a private copy of [VideoLAN LibVLC 3.0.24 for Windows x64](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24). It leaves any existing VLC installation and your default media player unchanged. The browser and mobile versions continue to use browser playback.
 
-LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
+LibVLC is distributed under the GNU Lesser General Public License, version 2.1 or later. See `libvlc/NOTICE.txt`, `libvlc/AUTHORS.txt` and `libvlc/COPYING.LIB.txt` in the installation folder. The [matching source archive](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.5/vlc-3.0.24.tar.xz) is available with the release. You can replace the `libvlc` folder with a compatible LibVLC 3 x64 build while Loop Bench is closed.
 
 The Windows app runs these tools as separate programs in its private `tools` folder. Notices, build information and license texts are in `tools/NOTICE.txt` and `tools/licenses`.
 
-- FFmpeg and FFprobe 9.1 (GPLv3). [Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/ffmpeg-9.1.tar.xz).
-- yt-dlp 2026.12.12, including its JavaScript components (Windows executable under GPLv3 or later). [Upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.4/yt-dlp-2026.12.12.tar.gz).
+- FFmpeg and FFprobe 9.1 (GPLv3). [Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.5/ffmpeg-9.1.tar.xz).
+- yt-dlp 2026.12.12, including its JavaScript components (Windows executable under GPLv3 or later). [Upstream release](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) · [source](https://github.com/Jwomack7512-bio/loop-bench/releases/download/v1.5/yt-dlp-2026.12.12.tar.gz).
 - [Deno 2.9.10](https://github.com/denoland/deno/releases/tag/v2.9.10) (MIT).
 
 ## Keyboard
@@ -117,7 +123,7 @@ powershell -ExecutionPolicy Bypass -File tests/install_test.ps1   # installs, ru
 
 The build caches dependencies in `installer/.cache`. It verifies the Python signature and checks the media tools and source archives against pinned hashes. Running from source uses a local `libvlc` folder or an existing VLC 3 installation.
 
-To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js` and `app/app.js`. Then build, commit, attach the EXE, Windows ZIP and matching VLC, FFmpeg and yt-dlp source archives from `dist/` to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
+To publish a new version, raise the version in `loop_bench.py`, `installer/build.py`, `installer/install.ps1`, `app/sw.js`, `app/app.js` and `app/index.html`. Then build, commit, attach the EXE, Windows ZIP and matching VLC, FFmpeg and yt-dlp source archives from `dist/` to a new GitHub Release, and publish `app/` to the `gh-pages` branch for phones.
 
 | Path | What |
 | --- | --- |

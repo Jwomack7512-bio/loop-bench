@@ -104,7 +104,8 @@ def avi_duration(path, fps):
 
 class Video:
     """Keep C callbacks alive until VLC stops. Only retain the latest decoded picture."""
-    def __init__(self, path):
+    def __init__(self, path, preview=False):
+        self.preview = preview
         self.path = path
         self.guard = threading.RLock()
         self.changed = threading.Condition()
@@ -159,7 +160,8 @@ class Video:
         # Limit transport bandwidth, not the original file or the exported clip.
         if not w[0] or not h[0]:
             return 0
-        scale = min(1, 1920 / w[0], 1080 / h[0])
+        width, height = (768, 432) if self.preview else (1920, 1080)
+        scale = min(1, width / w[0], height / h[0])
         self.width = w[0] = max(2, round(w[0] * scale / 2) * 2)
         self.height = h[0] = max(2, round(h[0] * scale / 2) * 2)
         c.memmove(chroma, b'I420', 4)

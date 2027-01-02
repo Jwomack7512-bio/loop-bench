@@ -13,7 +13,7 @@ EXTS = set('.avi .mkv .mov .mp4 .m4v .webm .wmv .mpg .mpeg .ts .mts .m2ts .3gp .
 STORE = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "Loop Bench", "selected.json")
 LOCK = threading.RLock()
 SESSIONS = {}
-# Hold dropped originals until all saves using them finish.
+# Hold dropped originals while a save or comparison is using them.
 SAVES = {}
 
 
@@ -137,10 +137,22 @@ def session(key):
         return entry[0]
 
 
+class SharedSource:
+    """Keep the editor's dropped original alive until this pane closes."""
+    def __init__(self, key):
+        with LOCK:
+            if session(key).preview:
+                raise ValueError("Choose the original video in the editor")
+            self.path, self.cleanup = retain_for_save(key)
+
+
 def open_video(handler, query, own_video):
     tmp = None
     try:
-        if 'selected' in query:
+        if 'parent' in query:
+            tmp = SharedSource(query['parent'][0])
+            path = tmp.path
+        elif 'selected' in query:
             path = resolve(query['selected'][0])
         elif 'path' in query:
             path = own_video(query['path'][0])
@@ -157,7 +169,7 @@ def open_video(handler, query, own_video):
                     raise ValueError("Interrupted while reading the video")
         if not path:
             raise ValueError("Choose the original video again")
-        video = vlc_player.Video(path)
+        video = vlc_player.Video(path, preview='parent' in query)
         key = secrets.token_hex(16)
         with LOCK:
             SESSIONS[key] = [video, tmp, time.monotonic()]
@@ -175,7 +187,10 @@ def open_video(handler, query, own_video):
 def frames(handler, key):
     """Send uncompressed I420 pictures over loopback. No encoded copy is created."""
     try:
-        video = session(key)
+        keys = key.split(',')
+        if len(keys) > 6:
+            raise ValueError("Choose up to six loops")
+        videos = [session(k) for k in keys]
     except ValueError as exc:
         return handler.send_error_json(404, str(exc))
     handler.send_response(200)
@@ -184,6 +199,11 @@ def frames(handler, key):
     handler.send_header("X-Content-Type-Options", "nosniff")
     handler.send_header("Connection", "close")
     handler.end_headers()
+    # One connection for the whole grid leaves browser connections free
+    # for controls and the editor. A group packet starts with its pane index.
+    if len(videos) > 1:
+        return group_frames(handler, videos)
+    video = videos[0]
     last = 0
     try:
         while not video.closed:
@@ -202,5 +222,34 @@ def frames(handler, key):
                                             video.revision))
             if data:
                 handler.wfile.write(data)
+    except OSError:
+        pass
+
+
+def group_frames(handler, videos):
+    last = [0] * len(videos)
+    heartbeat = 0
+    try:
+        while True:
+            now = time.monotonic()
+            for index, video in enumerate(videos):
+                with video.changed:
+                    if video.closed:
+                        return
+                    serial = video.serial
+                    if serial == last[index] and now < heartbeat:
+                        continue
+                    w, h, data = video.picture
+                if serial == last[index]:
+                    data = b''
+                last[index] = serial
+                handler.wfile.write(struct.pack('<9I', index, len(data), w, h, int(max(0, video.position)),
+                                                int(video.playing), video.rounds, int(bool(video.error)),
+                                                video.revision))
+                if data:
+                    handler.wfile.write(data)
+            if now >= heartbeat:
+                heartbeat = now + .35
+            time.sleep(.012)
     except OSError:
         pass

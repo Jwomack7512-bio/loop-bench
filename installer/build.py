@@ -29,7 +29,7 @@ import urllib.request
 import zipfile
 import zlib
 
-VERSION = "1.4"
+VERSION = "1.5"
 # The official "embeddable" Python from python.org is bundled so Loop Bench's helper
 # (playing, YouTube, saving into folders) runs on PCs without Python.
 PYTHON_VERSION = "3.14.11"

@@ -37,7 +37,7 @@ try:
 except ImportError:
     vlc = None
 
-VERSION = "1.4"
+VERSION = "1.5"
 DEFAULT_PORT = 47835
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.join(HERE, "app")

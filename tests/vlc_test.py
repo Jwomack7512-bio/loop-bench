@@ -1,12 +1,16 @@
 """Muted VLC smoke test. Uses a synthetic AVI in a temporary folder."""
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -16,6 +20,44 @@ import vlc_player
 FF = ROOT / 'tools' / 'ffmpeg.exe'
 if not FF.is_file():
     FF = shutil.which('ffmpeg')
+
+
+class ComparisonTest(unittest.TestCase):
+    def test_shared_drop_and_packets(self):
+        # A dropped file is staged only once, including when the editor closes first.
+        handler = Mock()
+        handler.receive.side_effect = lambda out, limit: out.write(b"original")
+        ids = []
+        handler.send_json.side_effect = lambda result: ids.append(result['id'])
+        def video(path, preview=False):
+            return SimpleNamespace(path=path, preview=preview, info={}, close=Mock(), closed=False,
+                                   changed=threading.Condition(), serial=1, picture=(2, 2, b"data"), position=0,
+                                   playing=True, rounds=0, error=None, revision=1)
+
+        self.addCleanup(bridge.shutdown)
+        with patch.object(vlc_player, 'Video', side_effect=video):
+            bridge.open_video(handler, {'name': ['sample.avi']}, None)
+            for _ in range(6):
+                bridge.open_video(handler, {'parent': [ids[0]]}, None)
+        handler.receive.assert_called_once()
+        original = Path(bridge.session(ids[0]).path)
+        bridge.close(ids[0])
+        self.assertEqual(original.read_bytes(), b"original")
+        self.assertTrue(all(Path(bridge.session(k).path) == original for k in ids[1:]))
+        # Disconnect after one complete group of tagged pictures.
+        packets = []
+        def write(data):
+            packets.append(data)
+            if len(packets) == 12:
+                raise BrokenPipeError()
+        handler.wfile.write.side_effect = write
+        bridge.frames(handler, ','.join(ids[1:]))
+        for i in range(6):
+            self.assertEqual(struct.unpack('<9I', packets[2*i])[:4], (i, 4, 2, 2))
+            self.assertEqual(packets[2*i+1], b'data')
+            self.assertTrue(original.exists())
+            bridge.close(ids[i+1])
+        self.assertFalse(original.exists())
 
 
 @unittest.skipUnless(bridge.available() and FF, 'requires VLC 3 and FFmpeg for the test fixture')

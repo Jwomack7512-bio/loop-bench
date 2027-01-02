@@ -7,7 +7,7 @@ import { Timeline } from "./timeline.js";
 import * as Lib from "./library.js";
 import { abilities, join, saveClip } from "./clip.js";
 
-const VERSION = "1.4";
+const VERSION = "1.5";
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,7 +91,30 @@ $("pic").innerHTML = '<div id="flip" style="position:absolute;inset:0"></div>';
 const browserPlayer = new Player($("flip"));
 const vlcPlayer = new VlcPlayer($("flip"), api, helper.token);
 let player = browserPlayer;
-let syncLibrary;
+let clipView;
+const comparison = new Set();
+function updateComparison() {
+  const ids = [...comparison], n = ids.length;
+  $("compareBar").hidden = !S.frames || S.loops.length < 2;
+  $("clearCompare").hidden = n === 0;
+  $("compareCount").textContent = n === 0 ? "Pick 2–6" : n === 1 ? "Pick 1 more" : n + " of 6";
+  $("compareLoops").disabled = n < 2;
+  for (const button of $("loops").querySelectorAll(".compare-pick")) {
+    const index = ids.indexOf(button.closest("li").dataset.id);
+    button.setAttribute("aria-checked", index >= 0);
+    button.textContent = index >= 0 ? index + 1 : "";
+    button.disabled = n >= 6 && index < 0;
+    button.title = button.disabled ? "Deselect a loop to choose another" : "Select for side-by-side playback";
+  }
+}
+$("clearCompare").onclick = () => { comparison.clear(); updateComparison(); };
+$("compareLoops").onclick = () => {
+  if (!S.frames || comparison.size < 2) return;
+  const loops = [...comparison].map(id => ({ ...S.loops.find(l => l.id === id), mirror: S.mirror }));
+  clipView.compare(loops, player === vlcPlayer
+    ? { parent: player.id, frames: S.frames, api, token: helper.token }
+    : { url: S.url, frames: S.frames });
+};
 const selectedUrl = id => "/api/selected?id=" + encodeURIComponent(id) + "&token=" + encodeURIComponent(helper.token);
 const useVlc = () => helper.on && (helper.status?.vlc || document.querySelector('[name="loop-bench-helper"]').dataset.vlc) && typeof VideoFrame !== "undefined";
 async function openVlc(what, signal) {
@@ -206,6 +229,7 @@ async function adopt(what) {
   else if (what.path) rec.source = { type: "path", path: what.path };
   else if (what.handle) rec.source = { type: "handle", handle: what.handle };
   rec.duration = f.end;
+  comparison.clear();
   S.rec = rec;
   S.loops = (rec.loops || []).map((l) => ({ ...l, a: f.clamp(l.a), b: f.clamp(l.b) }));
   S.cur = null; S.last = null; S.mark = null; S.temp = null; S.rounds = 0;
@@ -482,15 +506,20 @@ function sync() {
     b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
   }
   $("holdWrap").hidden = !s.hold; if (s.hold) $("optHold").value = s.hold;
-  syncLibrary?.();
+  clipView?.sync();
   $("btnSave").disabled = !l; $("btnSave").title = l ? "Save this loop as its own video (S)" : "Choose a loop first";
   syncBadge(); syncSound();
   // the list
   const ul = $("loops");
   if (ul.querySelector("input")) return;                    // someone is typing a name
+  if (S.loops.length < 2) comparison.clear();
+  for (const id of comparison) if (!S.loops.some(loop => loop.id === id)) comparison.delete(id);
   ul.innerHTML = !have ? "" : `<li class="whole${l ? "" : " on"}" data-id="">${icon("film")}<div class="linfo"><b>Whole video</b><span>${fmt(S.frames.end, 0)}${S.whole.rate !== 1 || S.whole.hold ? " · " + speedText(S.whole) : ""}</span></div></li>` +
-    S.loops.map((x) => `<li data-id="${x.id}" class="${x === l ? "on" : ""}">${icon("loop")}<div class="linfo"><b>${esc(x.name)}</b><span>${fmt(S.frames.start(x.a), 1)} · ${secs(S.frames.span(x.a, x.b))} · ${speedText(x)}</span></div>` +
+    S.loops.map((x) => `<li data-id="${x.id}" class="${x === l ? "on" : ""}">${S.loops.length > 1
+      ? '<button class="compare-pick" role="checkbox" aria-label="Compare ' + esc(x.name) + '"></button>'
+      : icon("loop")}<div class="linfo"><b>${esc(x.name)}</b><span>${fmt(S.frames.start(x.a), 1)} · ${secs(S.frames.span(x.a, x.b))} · ${speedText(x)}</span></div>` +
       `<button class="mini" data-do="name" title="Rename" aria-label="Rename ${esc(x.name)}">${icon("pen")}</button><button class="mini del" data-do="del" title="Remove this loop" aria-label="Remove ${esc(x.name)}">${icon("trash")}</button></li>`).join("");
+  updateComparison();
   $("loopHint").innerHTML = !S.loops.length ? "No loops yet. Play or drag to where the part you're learning begins and press <b>Start here</b>. Then go to where it ends and press <b>End here</b>." : l ? "To make another loop, press <b>Leave loop</b> first." : "";
 }
 function syncPos() {
@@ -524,6 +553,12 @@ player.addEventListener("blocked", () => status("Press play to start"));
 $("loops").onclick = (e) => {
   const li = e.target.closest("li"); if (!li || e.target.matches("input")) return;
   const act = e.target.closest("[data-do]"), id = li.dataset.id;
+  if (e.target.closest(".compare-pick")) {
+    if (comparison.has(id)) comparison.delete(id);
+    else if (comparison.size < 6) comparison.add(id);
+    updateComparison();
+    return;
+  }
   if (act && act.dataset.do === "del") return removeLoop(id);
   if (act && act.dataset.do === "name") return rename(li, id);
   if (!id) { if (S.cur) leaveLoop(); return; }
@@ -766,7 +801,7 @@ menu.onclick = async (e) => {
 
 /* =============================================================== keyboard */
 addEventListener("keydown", (e) => {
-  if ($("clipsDialog").open) return;
+  if ($("clipsDialog").open || (e.key === " " && document.activeElement?.matches(".compare-pick, #compareLoops, #clearCompare"))) return;
   const el = document.activeElement, typing = el && (el.matches("input:not([type=file]), textarea, select"));
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.ctrlKey || e.metaKey) {
@@ -819,25 +854,26 @@ function fitWindow() {
 }
 applyTheme(PREFS.theme); $("aboutVersion").textContent = VERSION; sync(); renderRecent();
 abilities().then((c) => { S.can = c; });
+clipView = setupLibrary({
+  desktop: helper.on,
+  api, pollJob, status, fmt, token: helper.token,
+  pauseEditor: () => player.pause(),
+  selection() {
+    const loop = loopNow();
+    if (!loop || !S.frames || !S.rec) return null;
+    const options = {
+      name: /^Loop [0-9]+$/.test(loop.name) ? S.rec.title + " · " + loop.name : loop.name || S.rec.title,
+      start: S.frames.start(loop.a), end: S.frames.stop(loop.b),
+      count: loop.b - loop.a + 1, speed: loop.rate || 1, mirror: S.mirror,
+    };
+    if (player === vlcPlayer) options.session = player.id;
+    else if (S.src instanceof Blob) return { file: S.src, options };
+    else if (S.rec.source?.type === "selected") options.selected = S.rec.source.id;
+    else options.path = S.rec.source?.path;
+    return { options };
+  },
+});
 if (helper.on) {
-  syncLibrary = setupLibrary({
-    api, pollJob, status, fmt, token: helper.token,
-    pauseEditor: () => player.pause(),
-    selection() {
-      const loop = loopNow();
-      if (!loop || !S.frames || !S.rec) return null;
-      const options = {
-        name: /^Loop [0-9]+$/.test(loop.name) ? S.rec.title + " · " + loop.name : loop.name || S.rec.title,
-        start: S.frames.start(loop.a), end: S.frames.stop(loop.b),
-        count: loop.b - loop.a + 1, speed: loop.rate || 1, mirror: S.mirror,
-      };
-      if (player === vlcPlayer) options.session = player.id;
-      else if (S.src instanceof Blob) return { file: S.src, options };
-      else if (S.rec.source?.type === "selected") options.selected = S.rec.source.id;
-      else options.path = S.rec.source?.path;
-      return { options };
-    },
-  });
   $("urlForm").hidden = false;
   $("welcomeText").textContent = "Drop a video anywhere in this window, or paste a YouTube link above. Then pick the part you're learning, and it loops until you stop it.";
   fitWindow(); refreshHelper();
