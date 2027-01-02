@@ -20,9 +20,10 @@ const TRUST_CALLBACK = "requestVideoFrameCallback" in HTMLVideoElement.prototype
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Player extends EventTarget {
-  constructor(stage) {
+  constructor(stage, maxEdge = 1920) {
     super();
     this.stage = stage;
+    this.maxEdge = maxEdge;
     this.v = [0, 1].map(() => {
       const v = document.createElement("video");
       v.playsInline = true; v.preload = "auto"; v.disableRemotePlayback = true;
@@ -81,8 +82,10 @@ export class Player extends EventTarget {
     this.emit("frame", 0);
   }
   unload() {
-    this.stop(); this.dropShort(); this.frames = null; this.loop = null;
-    for (const v of this.v) { v.removeAttribute("src"); v.load(); }
+    // Do not start a final seek while tearing down a pane.
+    this.playing = false; this.run++; this.want = null; this.onSeen = null;
+    this.dropShort(); this.frames = null; this.loop = null;
+    for (const v of this.v) { v._want = null; v.pause(); v.removeAttribute("src"); v.load(); }
   }
 
   /* ----------------------------------------------------------------- frames */
@@ -90,9 +93,9 @@ export class Player extends EventTarget {
   seekTo(v, t) {
     return new Promise((res) => {
       let done = false;
-      const end = (e) => { if (done) return; done = true; v.removeEventListener("seeked", end); clearTimeout(timer); res(!!e); };
+      const end = (e) => { if (done) return; done = true; v.removeEventListener("seeked", end); v.removeEventListener("emptied", end); clearTimeout(timer); res(!!e); };
       const timer = setTimeout(end, 30000);
-      v.addEventListener("seeked", end);
+      v.addEventListener("seeked", end); v.addEventListener("emptied", end);
       v.currentTime = Math.min(Math.max(0, t + this.offset), (v.duration || 1e9));
     });
   }
@@ -129,9 +132,11 @@ export class Player extends EventTarget {
 
   /** Show frame i, paused. */
   async show(i, dir = 0) {
+    if (!this.frames) return;
     i = this.frames.clamp(i);
     if (this.isParked(1 - this.k, i)) this.swap();
     else if (!(await this.park(this.k, i))) {
+      if (!this.frames) return;
       // it didn't get there: say what is really on screen rather than what was asked for
       const real = this.seenNow(this.k); if (real >= 0) i = real;
     }
@@ -291,7 +296,7 @@ export class Player extends EventTarget {
     return { img: v, i: this.frames.at(v.currentTime - this.offset), close() {} };
   }
   fitCanvas() {
-    const v = this.main, s = Math.min(1, 1920 / Math.max(v.videoWidth, v.videoHeight));
+    const v = this.main, s = Math.min(1, this.maxEdge / Math.max(v.videoWidth, v.videoHeight));
     const w = Math.round(v.videoWidth * s), h = Math.round(v.videoHeight * s);
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
   }
@@ -359,12 +364,13 @@ export class Player extends EventTarget {
   }
   async grabShort(run) {
     const { a, b } = this.loop, v = this.spare, w = v.videoWidth, h = v.videoHeight;
-    const s = Math.min(1, 1920 / Math.max(w, h)), pics = [];
+    const s = Math.min(1, this.maxEdge / Math.max(w, h)), pics = [];
     for (let i = a; i <= b; i++) {
       let ok = false; for (let tries = 0; !ok && tries < 3 && run === this.run; tries++) ok = await this.park(1 - this.k, i);
       if (run !== this.run) { for (const p of pics) p.close(); return false; }
       pics.push(await createImageBitmap(v, { resizeWidth: Math.round(w * s), resizeHeight: Math.round(h * s) }));
     }
+    if (run !== this.run) { for (const p of pics) p.close(); return false; }
     this.short = { a, b, pics };
     this.cv.width = pics[0].width; this.cv.height = pics[0].height;
     return true;

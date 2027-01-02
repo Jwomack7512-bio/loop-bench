@@ -135,7 +135,11 @@
     </section>
 
     <aside class="side">
-      <div class="phead"><h2>Loops</h2></div>
+      <div class="phead"><h2>Loops</h2><button id="clearCompare" class="linkbtn sm" hidden>Clear selection</button></div>
+      <div id="compareBar" hidden>
+        <button class="tbtn primary" id="compareLoops" disabled><svg><use href="#i-grid"/></svg>Play side by side</button>
+        <span id="compareCount" aria-live="polite"></span>
+      </div>
       <ul class="loops" id="loops"></ul>
       <p class="hint" id="loopHint"></p>
       <div class="pfoot">
@@ -224,7 +228,7 @@
 </form></dialog>
 
 <dialog id="dlgAbout" class="dlg"><form method="dialog">
-  <h3>Loop Bench <span id="aboutVersion">1.3</span></h3>
+  <h3>Loop Bench <span id="aboutVersion">1.5</span></h3>
   <p>Learn from training videos: loop the part you're working on, slow it down, or go through it one frame at a time.</p>
   <p class="hint">Your videos stay on this device. Loop Bench uses Mediabunny (MPL-2.0). Windows setup includes FFmpeg and FFprobe (GPLv3), yt-dlp (GPLv3 or later), Deno (MIT), and LibVLC 3.0.24 (© VideoLAN and the VLC authors, LGPL 2.1 or later). See tools/NOTICE.txt and libvlc/NOTICE.txt in the installation folder.</p>
   <div class="dlgbtns"><button class="tbtn primary" value="ok">Close</button></div>

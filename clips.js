@@ -2,13 +2,16 @@ import { playGrid } from "./grid.js";
 
 const $ = id => document.getElementById(id);
 
-export function setupLibrary({ api, token, pollJob, pauseEditor, selection, status, fmt }) {
+export function setupLibrary({ desktop, api, token, pollJob, pauseEditor, selection, status, fmt }) {
   const dialog = $("clipsDialog"), picker = $("clipPicker"), stage = $("clipStage");
   const list = $("clipList"), play = $("playClips"), add = $("addClip");
   const selected = new Map();
   let grid, revision = 0, busy = false;
   const asset = (id, file) => "/api/clips/" + encodeURIComponent(id) + "/" + file + "?token=" + encodeURIComponent(token);
-  $("openClips").hidden = add.hidden = false;
+  let comparing = false;
+  $("openClips").hidden = add.hidden = !desktop;
+  const change = $("changeClips");
+  const changeText = change.lastChild;
 
   function update() {
     const n = selected.size;
@@ -66,31 +69,44 @@ export function setupLibrary({ api, token, pollJob, pauseEditor, selection, stat
     dialog.showModal();
     load();
   }
+  function show(clips, source) {
+    comparing = !!source;
+    changeText.textContent = comparing ? "Change loops" : "Change clips";
+    dialog.setAttribute("aria-label", comparing ? "Side-by-side loops" : "Clip Library");
+    picker.hidden = true;
+    stage.hidden = false;
+    dialog.classList.add("playing");
+    grid = playGrid($("clipGrid"), clips, source);
+    $("pauseGrid").focus();
+  }
   function back() {
     grid?.close();
     grid = null;
+    comparing = false;
+    dialog.setAttribute("aria-label", "Clip Library");
     stage.hidden = true;
     picker.hidden = false;
     dialog.classList.remove("playing");
   }
   $("openClips").onclick = open;
-  $("closeClips").onclick = $("closeGrid").onclick = () => dialog.close();
-  dialog.onclose = () => { revision++; back(); };
-  dialog.oncancel = e => { if (grid) { e.preventDefault(); back(); play.focus(); } };
-  $("changeClips").onclick = () => { back(); play.focus(); };
+  function close() {
+    revision++;
+    back();
+    dialog.close();
+  }
+  $("closeClips").onclick = $("closeGrid").onclick = close;
+  dialog.onclose = () => { if (!dialog.open && grid) back(); };
+  dialog.oncancel = e => { if (grid && !comparing) { e.preventDefault(); back(); play.focus(); } };
+  change.onclick = () => { if (comparing) return close(); back(); play.focus(); };
   $("clearClips").onclick = () => { selected.clear(); update(); };
   play.onclick = () => {
     if (!selected.size) return;
-    picker.hidden = true;
-    stage.hidden = false;
-    dialog.classList.add("playing");
-    grid = playGrid($("clipGrid"), [...selected.values()]);
-    $("pauseGrid").focus();
+    show([...selected.values()]);
   };
   $("playGrid").onclick = () => grid.play();
   $("pauseGrid").onclick = () => grid.pause();
   $("restartGrid").onclick = () => grid.restart();
-  window.addEventListener("pagehide", () => { if (dialog.open) { back(); dialog.close(); } });
+  window.addEventListener("pagehide", () => { if (dialog.open) close(); });
 
   add.onclick = async () => {
     if (busy) return;
@@ -124,5 +140,13 @@ export function setupLibrary({ api, token, pollJob, pauseEditor, selection, stat
       $("cancelClip").hidden = true;
     }
   };
-  return () => { add.disabled = busy || !selection(); };
+  return {
+    sync() { add.disabled = !desktop || busy || !selection(); },
+    compare(loops, source) {
+      if (dialog.open) return;
+      pauseEditor();
+      dialog.showModal();
+      show(loops, source);
+    },
+  };
 }

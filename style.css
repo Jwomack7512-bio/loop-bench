@@ -135,7 +135,18 @@ select { height: var(--btn); border: 1px solid var(--line); border-radius: var(-
 
 /* loops */
 .side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--line); }
-.phead { padding: 10px 14px 0; }
+.phead { padding: 10px 14px 0; display:flex; align-items:baseline; justify-content:space-between; }
+#compareBar { display:flex; gap:10px; align-items:center; margin:0 12px 10px; }
+#compareLoops { flex:1; }
+#compareCount { color:var(--muted); font-size:12px; white-space:nowrap; }
+.compare-pick { flex:none; width:22px; height:22px; border:1px solid var(--faint); border-radius:5px; background:var(--field); color:var(--accent-ink); padding:0; font-weight:600; cursor:pointer; }
+.compare-pick:hover:enabled { border-color:var(--accent); }
+.compare-pick[aria-checked=true] { background:var(--accent); border-color:var(--accent); }
+.compare-pick:disabled { opacity:.35; cursor:default; }
+@media (max-width:700px), (max-height:460px) {
+  .compare-pick { width:38px; height:38px; }
+  #compareLoops { height:40px; }
+}
 .loops { list-style: none; margin: 0; padding: 0 8px; overflow: hidden auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
 .loops li { flex: none; display: flex; align-items: center; gap: 8px; padding: 7px 6px 7px 10px; border: 1px solid transparent; border-radius: 6px; background: var(--raised); cursor: default; }
 .loops li:hover { background: var(--raised-hi); }
@@ -312,8 +323,9 @@ select { height: var(--btn); border: 1px solid var(--line); border-radius: var(-
 .clip-pane {border-radius:8px;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--panel);border:1px solid var(--line);container-type:inline-size}
 .clip-pane:has(.sound[aria-pressed=true]) {border-color:var(--accent)}
 .clip-screen {position:relative;min-height:0;background:#050608}
+.clip-picture { position:absolute; inset:0; cursor:pointer; }
 .clip-screen video {position:absolute;width:100%;height:100%;inset:0;object-fit:contain;cursor:pointer}
-.clip-screen span {position:absolute;inset:0;display:grid;place-items:center;color:white;pointer-events:none}
+.clip-screen span {position:absolute;z-index:6;background:var(--lcd);inset:0;display:grid;place-items:center;color:white;pointer-events:none}
 .clip-controls {display:flex;align-items:center;gap:6px;padding:8px;min-width:0}
 .clip-controls strong {flex:1;padding-left:4px}
 .clip-controls select {height:32px;border-radius:6px;background:var(--raised);border:1px solid var(--line);padding:0 4px}

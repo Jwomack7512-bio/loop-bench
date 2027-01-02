@@ -23,7 +23,8 @@ export class VlcPlayer extends EventTarget {
   emit(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   async load(what, signal) {
     this.unload();
-    const src = what.selected ? "selected=" + encodeURIComponent(what.selected)
+    const src = what.parent ? "parent=" + encodeURIComponent(what.parent)
+      : what.selected ? "selected=" + encodeURIComponent(what.selected)
       : what.path ? "path=" + encodeURIComponent(what.path) : "name=" + encodeURIComponent(what.file.name);
     const info = await this.api("/api/vlc/open?" + src, { body: what.file || "", signal });
     this.id = info.id;
@@ -33,12 +34,14 @@ export class VlcPlayer extends EventTarget {
     this.main = { videoWidth: info.width, videoHeight: info.height };
     const fps = info.fps > 0 && info.fps <= 240 ? info.fps : 30;
     if (!(info.duration > 0) || info.duration * fps > 12000000) throw Error("Invalid video duration");
-    this.frames = FrameTimes.steady(fps, info.duration);
-    this.frames.info = info;
+    this.frames = what.frames || FrameTimes.steady(fps, info.duration);
+    if (!what.frames) this.frames.info = info;
     this.heartbeat = setInterval(() => this.api("/api/vlc/ping?id=" + info.id, { body: "" }).catch(() => {}), 15000);
     this.queue = Promise.resolve();
     this.lastSeek = 0;
     this.drawn = false;
+    // Comparison players share one picture stream after every pane opens.
+    if (what.parent) return;
     let timeout, cancel;
     try { await new Promise((resolve, reject) => {
       timeout = setTimeout(() => reject(Error("VLC didn't return a picture")), 12000);
@@ -58,7 +61,7 @@ export class VlcPlayer extends EventTarget {
     }
     this.cv.hidden = false;
   }
-  async read(id, signal, first) {
+  async read(id, signal, first, group = null) {
     const r = await fetch("/api/vlc/frames?id=" + id, { headers: { "X-LB-Token": this.token }, signal });
     if (!r.ok) throw Error("Could not connect to VLC");
     const reader = r.body.getReader();
@@ -77,29 +80,33 @@ export class VlcPlayer extends EventTarget {
       }
       return result;
     };
-    while (this.id === id) {
+    while (!signal.aborted) {
+      const pane = group ? group[new DataView((await next(4)).buffer).getUint32(0, true)] : this;
       const [size, w, h, ms, playing, rounds, error, revision] = new Uint32Array((await next(32)).buffer);
       if (size > 16000000 || error) throw Error("VLC couldn't read this video");
-      if (size) {
-        const data = await next(size);
-        if (this.id !== id) return;
-        const stride = align(w), uv = align(w / 2), u = stride * align(h);
-        const layout = [{ stride, offset: 0 }, { stride: uv, offset: u }, { stride: uv, offset: u + uv * align(h / 2) }];
-        const frame = new VideoFrame(data, { format: "I420", codedWidth: w, codedHeight: h, layout, timestamp: ms * 1000 });
-        try {
-          const width = Math.round(h * this.main.videoWidth / this.main.videoHeight);
-          if (this.cv.width !== width || this.cv.height !== h) { this.cv.width = width; this.cv.height = h; }
-          this.ctx.drawImage(frame, 0, 0, width, h);
-        } finally { frame.close(); }
-        if (!this.drawn) { this.drawn = true; first(); }
-      }
-      if (this.id !== id || revision !== this.rev || !this.playing || this.hold) continue;
-      const current = this.frames.at((ms + 0.5) / 1000);
-      this.pos = this.loop ? Math.min(this.loop.b, Math.max(this.loop.a, current)) : current;
-      this.emit("frame", this.pos);
-      if (rounds !== this.rounds) { this.rounds = rounds; this.emit("again"); }
-      if (!playing) { this.playing = false; this.emit("state", false); }
+      const data = size ? await next(size) : null;
+      if (signal.aborted || !pane.id) return;
+      pane.paint(data, w, h, ms, playing, rounds, revision, first);
     }
+  }
+  paint(data, w, h, ms, playing, rounds, revision, first) {
+    if (data) {
+      const stride = align(w), uv = align(w / 2), u = stride * align(h);
+      const layout = [{ stride, offset: 0 }, { stride: uv, offset: u }, { stride: uv, offset: u + uv * align(h / 2) }];
+      const frame = new VideoFrame(data, { format: "I420", codedWidth: w, codedHeight: h, layout, timestamp: ms * 1000 });
+      try {
+        const width = Math.round(h * this.main.videoWidth / this.main.videoHeight);
+        if (this.cv.width !== width || this.cv.height !== h) { this.cv.width = width; this.cv.height = h; }
+        this.ctx.drawImage(frame, 0, 0, width, h);
+      } finally { frame.close(); }
+      if (!this.drawn) { this.drawn = true; first(); }
+    }
+    if (revision !== this.rev || !this.playing || this.hold) return;
+    const current = this.frames.at((ms + 0.5) / 1000);
+    this.pos = this.loop ? Math.min(this.loop.b, Math.max(this.loop.a, current)) : current;
+    this.emit("frame", this.pos);
+    if (rounds !== this.rounds) { this.rounds = rounds; this.emit("again"); }
+    if (!playing) { this.playing = false; this.emit("state", false); }
   }
   command(seek = null) {
     if (!this.id) return Promise.resolve();
